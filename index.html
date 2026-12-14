@@ -1,0 +1,2586 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Plan tracker">
+<meta name="theme-color" content="#101317">
+<meta name="robots" content="noindex,nofollow">
+<title>Plan tracker</title>
+<meta name="description" content="Walk a building or parking garage with your phone, see where you are on its plan, and pin voice notes and photos to the spot you are standing on.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<style>
+/* VOICE work: a field instrument carried through a garage, used one-handed while walking
+   IDEA garage wayfinding signage meets a dictaphone: sign yellow on charcoal over the drawing sheet, one big record button
+   PICTURE the plan itself, full screen: live blue you-are-here dot, heading cone, trail, numbered yellow note flags, grid bubbles pinned to the edges
+   COLOUR charcoal #101317, slate table #1c2128, sign yellow #ffd23f, position blue #2f8cff, fix orange #ff7a1a, record red #ff453a
+   TYPE Barlow Semi Condensed (highway-sign lineage) for titles and readouts + Barlow for text
+   LAYOUT phone: full-bleed plan; level picker and status on top; dock with a next-step strip, readouts and five actions around the microphone; sheets slide up for notes, saving and setup. Laptop: dock bottom-left, sheets as a right panel */
+:root{color-scheme:dark;--bg:#101317;--panel:#151a20;--panel2:#1d232b;--line:#2c343e;--ink:#f3f5f7;--mute:#a7b0bb;--sign:#ffd23f;--signink:#17140a;--blue:#2f8cff;--fix:#ff7a1a;--ok:#3fd68a;--bad:#ff6b6b;--rec:#ff453a;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);--disp:"Barlow Semi Condensed",Barlow,-apple-system,system-ui,sans-serif}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#1c2128}
+body{position:fixed;inset:0;color:var(--ink);font:16px/1.45 Barlow,-apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+button:disabled{opacity:.45}
+svg{display:block}
+#plan{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+
+/* top bar */
+#top{position:fixed;top:0;left:0;right:0;z-index:2;display:flex;align-items:center;gap:8px;padding:calc(var(--sat) + 8px) max(12px,var(--sar)) 18px max(12px,var(--sal));background:linear-gradient(rgba(16,19,23,.97) 62%,rgba(16,19,23,0));pointer-events:none}
+#top>*{pointer-events:auto}
+#top .sp{flex:1;pointer-events:none}
+.lv{flex:0 1 auto;display:grid;grid-template-columns:auto 18px;align-items:center;column-gap:6px;text-align:left;min-height:50px;padding:5px 12px 6px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(29,35,43,.94)}
+.lv b{font:700 21px/1.1 var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lv svg{width:18px;height:18px;color:var(--sign)}
+.lv span{grid-column:1/-1;font-size:13px;line-height:1.2;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 14px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);font:600 16px/1 var(--disp);white-space:nowrap}
+.pill i{width:9px;height:9px;border-radius:50%;background:#6c7682}
+.pill.on i{background:var(--ok);animation:pulse 1.4s ease-in-out infinite}
+.pill.demo i{background:var(--sign)}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(63,214,138,.22)}}
+.mb{flex:none;width:46px;height:46px;padding:0;border-radius:50%;border:1px solid var(--line);background:rgba(21,26,32,.94);display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.mb svg{width:22px;height:22px}
+.mb.on{background:var(--blue);border-color:var(--blue);color:#fff}
+#lvMenu{position:fixed;left:max(12px,var(--sal));z-index:6;min-width:230px;max-width:min(88vw,340px);max-height:60%;overflow-y:auto;padding:6px;border-radius:16px;background:var(--panel);border:1px solid var(--line);box-shadow:0 18px 40px rgba(0,0,0,.55)}
+.lvi{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:8px 12px;border:0;border-radius:11px;background:none;text-align:left}
+.lvi .tx{flex:1}
+.lvi b{display:block;font:600 19px/1.2 var(--disp)}
+.lvi small{display:block;font-size:14px;line-height:1.25;color:var(--mute)}
+.lvi span{font-size:14px;color:var(--mute);white-space:nowrap}
+.lvi i{flex:none;width:9px;height:9px;border-radius:50%;border:2px solid #4a5462}
+.lvi.on{background:var(--panel2)}
+.lvi.on i{background:var(--sign);border-color:var(--sign)}
+#lvMenu p{margin:6px 12px 8px;font-size:14px;color:var(--mute)}
+
+/* instruction banner for tap modes */
+#banner{position:fixed;top:calc(var(--sat) + 68px);left:max(12px,var(--sal));right:max(12px,var(--sar));z-index:5;display:flex;align-items:center;gap:8px;padding:12px 10px 12px 16px;border-radius:16px;background:var(--sign);color:var(--signink);box-shadow:0 12px 32px rgba(0,0,0,.45)}
+#banner .t{flex:1}
+#bT{display:block;font:700 18px/1.2 var(--disp)}
+#bS{display:block;margin-top:3px;font-size:14px;line-height:1.3;opacity:.85}
+#banner button{flex:none;min-height:44px;padding:0 12px;border:0;border-radius:11px;background:rgba(0,0,0,.1);font-weight:600;font-size:15px}
+#banner button.go{background:var(--signink);color:var(--sign)}
+#mapbtns{position:fixed;right:max(12px,var(--sar));bottom:260px;z-index:2;display:flex;flex-direction:column;gap:10px}
+
+/* dock */
+#dock{position:fixed;left:0;right:0;bottom:0;z-index:3;padding:10px max(12px,var(--sar)) calc(var(--sab) + 6px) max(12px,var(--sal));background:rgba(16,19,23,.96);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+#strip{display:flex;align-items:center;gap:10px;min-height:54px;padding:8px 8px 8px 14px;margin-bottom:10px;border-radius:14px;background:var(--panel2);border:1px solid var(--line)}
+#strip .t{flex:1}
+#strip b{display:block;font:600 17px/1.2 var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#strip span{display:block;font-size:13px;line-height:1.3;color:var(--mute)}
+#strip button{flex:none;min-height:42px;min-width:44px;padding:0 13px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-weight:600;font-size:15px;display:grid;place-items:center}
+#strip button svg{width:22px;height:22px}
+#strip.guide{background:var(--sign);border-color:var(--sign);color:var(--signink)}
+#strip.guide span{color:inherit;opacity:.8}
+#strip.guide button{background:var(--signink);border-color:var(--signink);color:var(--sign)}
+#strip.rec{background:#2b1211;border-color:var(--rec)}
+#strip.rec>b{flex:none;font:700 26px/1 var(--disp);font-variant-numeric:tabular-nums}
+#strip.remind{border-color:var(--fix)}
+.dot{flex:none;width:12px;height:12px;border-radius:50%;background:var(--rec);animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+.meter{height:8px;margin-top:6px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
+.meter i{display:block;height:100%;width:2%;background:var(--rec);border-radius:4px;transition:width .1s linear}
+.nnum{flex:none;min-width:32px;height:32px;padding:0 7px;border-radius:9px;background:var(--sign);color:var(--signink);display:grid;place-items:center;font:700 17px/1 var(--disp);font-style:normal}
+.reads{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(2,minmax(0,1fr)) minmax(0,.8fr);gap:10px}
+.rd b{display:block;font:600 23px/1.05 var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.rd span{display:block;margin-top:2px;font-size:13px;color:var(--mute);white-space:nowrap}
+.acts{display:grid;grid-template-columns:1fr 1fr 84px 1fr 1fr;align-items:center;gap:4px;margin-top:8px}
+.ab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:6px 0;border:0;border-radius:12px;background:none;font-size:13px;font-weight:500}
+.ab:active{background:var(--panel2)}
+.ab svg{width:25px;height:25px}
+.ab em{position:absolute;top:1px;left:50%;margin-left:5px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font:700 13px/18px var(--disp);font-style:normal;text-align:center}
+.ab em.warn{background:var(--fix);border-color:var(--fix);color:#fff}
+.micb{justify-self:center;width:72px;height:72px;padding:0;border-radius:50%;border:0;background:var(--sign);color:var(--signink);display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.micb svg{width:34px;height:34px}
+.micb .st{display:none}
+.micb.rec{background:var(--rec);color:#fff;animation:ring 1.2s ease-out infinite}
+.micb.rec .mi{display:none}
+.micb.rec .st{display:block}
+.micb.wait{opacity:.6}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(255,69,58,.6)}100%{box-shadow:0 0 0 18px rgba(255,69,58,0)}}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:250px;z-index:9;display:flex;align-items:center;gap:12px;width:max-content;max-width:min(92vw,520px);padding:12px 14px 12px 16px;border-radius:14px;background:#262d36;border:1px solid var(--line);box-shadow:0 12px 30px rgba(0,0,0,.45);font-size:15px;line-height:1.35}
+#toast button{flex:none;border:0;background:none;color:var(--sign);font-weight:700;padding:6px 4px}
+#loupe{position:fixed;left:0;top:0;width:132px;height:132px;border-radius:50%;border:3px solid var(--sign);box-shadow:0 10px 30px rgba(0,0,0,.5);pointer-events:none;z-index:7}
+
+/* sheets */
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:8;max-height:calc(100% - var(--sat) - 14px);display:flex;flex-direction:column;background:var(--bg);border-top:1px solid var(--line);border-radius:22px 22px 0 0;box-shadow:0 -24px 60px rgba(0,0,0,.55);transform:translateY(105%);visibility:hidden;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s .3s}
+.sheet.open{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s}
+.sh-h{display:flex;align-items:center;gap:12px;padding:16px max(16px,var(--sar)) 10px max(16px,var(--sal))}
+.sh-h .tt{flex:1}
+.sh-h h2{margin:0;font:700 26px/1.1 var(--disp)}
+.sh-h .tt span{display:block;margin-top:2px;font-size:14px;color:var(--mute)}
+.sh-b{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:2px max(16px,var(--sar)) calc(var(--sab) + 28px) max(16px,var(--sal))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+.card h3{margin:0;font:600 20px/1.2 var(--disp)}
+.card p{margin:6px 0 12px;font-size:15px;color:var(--mute)}
+.card p.hint{font-size:14px;margin:8px 0 0}
+.card p.warn{color:var(--sign)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.row .btn{flex:1 1 auto}
+.btn{min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 15px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);font-weight:600;font-size:15px;text-align:center}
+.btn:active{filter:brightness(1.2)}
+.btn svg{width:22px;height:22px;flex:none}
+.btn.pri{background:var(--sign);border-color:var(--sign);color:var(--signink);font:700 18px/1 var(--disp)}
+.btn.sm{min-height:40px;padding:0 12px;font-size:14px;flex:none}
+.btn.pri.sm{font-size:16px}
+.btn.wide{width:100%;margin-top:12px;min-height:52px}
+.btn.danger{color:var(--bad)}
+.btn.recording{background:var(--rec);border-color:var(--rec);color:#fff}
+.ck{list-style:none;margin:8px 0 0;padding:0}
+.ck li{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+.ck li:first-child{border-top:0}
+.ck li>i{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid #4a5462;display:grid;place-items:center}
+.ck li.ok>i{background:var(--ok);border-color:var(--ok)}
+.ck li.ok>i::after{content:"";width:10px;height:6px;border:solid #0b1a12;border-width:0 0 2.5px 2.5px;transform:translateY(-1px) rotate(-45deg)}
+.ck li.need>i{border-color:var(--sign)}
+.ck li>div{flex:1}
+.ck b{display:block;font-weight:600}
+.ck span{display:block;font-size:14px;color:var(--mute)}
+.field{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
+.field>label{font-size:15px;color:var(--mute);min-width:7.5em}
+.field input,.field select{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#0c0f12;font-size:16px}
+.field input[type=range]{flex:1;min-width:140px;padding:0;border:0;background:none;accent-color:var(--sign)}
+#stride,#decl,#eQty{width:6.5em}
+#key{width:100%}
+textarea{display:block;width:100%;min-height:88px;margin-top:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#0c0f12;font-size:16px;line-height:1.4;resize:vertical}
+.seg{display:inline-flex;padding:3px;border-radius:12px;background:#0c0f12;border:1px solid var(--line)}
+.seg button{min-height:38px;padding:0 14px;border:0;border-radius:9px;background:none;font-weight:600;font-size:15px;color:var(--mute)}
+.seg button.on{background:var(--panel2);color:var(--ink)}
+.tog{display:flex;align-items:center;gap:12px;margin-top:12px;font-size:15px}
+.tog input{width:22px;height:22px;flex:none;accent-color:var(--sign)}
+#scope{display:block;width:100%;height:96px;margin-top:12px;border-radius:12px;background:#0c0f12;border:1px solid var(--line)}
+.scopeinfo{display:flex;justify-content:space-between;gap:12px;margin-top:8px;font-size:14px;color:var(--mute)}
+.scopeinfo b{color:var(--ink);font:600 18px/1 var(--disp)}
+.sug,.frow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.sug:first-child,.frow:first-child{border-top:0}
+.sug>div,.frow>div{flex:1}
+.sug b,.frow b{display:block;font-weight:600;font-size:15px;overflow-wrap:anywhere}
+.sug span,.frow span{display:block;font-size:14px;color:var(--mute)}
+#clOut,#svFiles{margin:4px 0 8px}
+.busy{display:flex;align-items:center;gap:10px;font-size:15px;padding:8px 0}
+.busy::before{content:"";flex:none;width:16px;height:16px;border-radius:50%;border:2px solid var(--sign);border-right-color:transparent;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+
+/* notes */
+.gauge{height:8px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden;margin:12px 0 2px}
+.gauge i{display:block;height:100%;width:0;background:var(--sign);border-radius:4px}
+.gauge i.hot{background:var(--fix)}
+.nlist{list-style:none;margin:0;padding:0}
+.nrow{display:flex;align-items:flex-start;gap:12px;width:100%;padding:12px 2px;border:0;border-top:1px solid var(--line);background:none;text-align:left}
+.nlist li:first-child .nrow{border-top:0}
+.nrow .tx{flex:1}
+.nrow b{display:block;font:600 17px/1.25 var(--disp)}
+.nrow span{display:block;font-size:14px;color:var(--mute)}
+.nrow p{margin:3px 0 0;font-size:14px;line-height:1.35;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nrow img{flex:none;width:52px;height:52px;border-radius:9px;object-fit:cover}
+.nrow .un{color:var(--sign)}
+.empty{padding:6px 0 2px;color:var(--mute);font-size:15px}
+.clips{list-style:none;margin:8px 0 12px;padding:0}
+.clip{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.clip:first-child{border-top:0}
+.clip .tx{flex:1}
+.clip.none{color:var(--mute)}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;margin:10px 0 12px}
+.pgrid:empty{display:none}
+.pgrid button{padding:0;border:0;border-radius:10px;overflow:hidden;aspect-ratio:1;background:#0c0f12}
+.pgrid img{width:100%;height:100%;object-fit:cover;display:block}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:#0c0f12;font-size:15px;font-weight:500}
+.chip.on{background:var(--sign);border-color:var(--sign);color:var(--signink);font-weight:600}
+#eLoc{margin:8px 0 12px}
+#viewer{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;background:rgba(0,0,0,.95)}
+#viewer img{flex:1;min-height:0;width:100%;object-fit:contain}
+#viewer .row{padding:12px max(16px,var(--sar)) calc(var(--sab) + 12px) max(16px,var(--sal))}
+#modal{position:fixed;inset:0;z-index:11;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.55)}
+.mcard{width:min(100%,420px);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+.mcard h3{margin:0 0 6px;font:600 21px/1.2 var(--disp)}
+.mcard p{margin:0 0 12px;color:var(--mute);font-size:15px;white-space:pre-line}
+.mcard input{width:100%;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#0c0f12;font-size:17px}
+.row.end{justify-content:flex-end;margin-top:14px}
+.row.end .btn{flex:0 0 auto}
+.lvrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.lvrow:first-child{border-top:0}
+.lvrow b{flex:1;font-weight:600}
+@media (prefers-reduced-motion:reduce){.pill.on i,.micb.rec,.dot{animation:none}.sheet{transition:none}}
+@media (min-width:900px){
+#dock{left:max(16px,var(--sal));right:auto;bottom:16px;width:470px;border:1px solid var(--line);border-radius:20px}
+.sheet{top:0;left:auto;width:440px;max-height:none;border-radius:0;border-top:0;border-left:1px solid var(--line);transform:translateX(105%)}
+.sheet.open{transform:none}
+}
+</style>
+</head>
+<body>
+<canvas id="plan" aria-label="Plan view"></canvas>
+
+<header id="top">
+  <button type="button" class="lv" data-act="levels" aria-haspopup="menu" aria-label="Change level">
+    <b id="lvName">Loading</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+    <span id="setName">Plan tracker</span>
+  </button>
+  <span class="sp"></span>
+  <button type="button" class="pill" id="pill" data-act="pill"><i></i><span>Not tracking</span></button>
+  <button type="button" class="mb" data-act="setup" aria-label="Setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg></button>
+</header>
+<div id="lvMenu" role="menu" hidden></div>
+
+<div id="banner" hidden>
+  <div class="t"><span id="bT"></span><span id="bS"></span></div>
+  <button type="button" id="bAlt" hidden></button>
+  <button type="button" id="bGo" class="go" hidden></button>
+  <button type="button" id="bNo">Cancel</button>
+</div>
+
+<div id="mapbtns">
+  <button type="button" class="mb" id="mbFit" aria-label="Show the whole plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+  <button type="button" class="mb" id="mbGrid" aria-label="Grid overlay" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v18M16 3v18M3 8h18M3 16h18"/></svg></button>
+  <button type="button" class="mb" id="mbHead" aria-label="Turn the plan with me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 5.5l2.7 6.5H9.3z" fill="currentColor"/><path d="M9.3 12h5.4L12 18.5z"/></svg></button>
+  <button type="button" class="mb" id="mbFollow" aria-label="Follow me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l7 18-7-4-7 4z"/></svg></button>
+</div>
+
+<div id="toast" hidden><span></span><button type="button" hidden></button></div>
+
+<footer id="dock">
+  <div id="strip" hidden></div>
+  <div class="reads">
+    <div class="rd"><b id="rGrid">—</b><span id="rGridL">Grid</span></div>
+    <div class="rd"><b id="rFix">—</b><span>Since fix</span></div>
+    <div class="rd"><b id="rDrift">—</b><span>Drift</span></div>
+    <div class="rd"><b id="rSteps">0</b><span>Steps</span></div>
+  </div>
+  <div class="acts">
+    <button type="button" class="ab" data-act="fix"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg><span>Fix</span></button>
+    <button type="button" class="ab" data-act="photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3.5 8h3.6l1.6-2.5h6.6L16.9 8h3.6v11h-17z"/><circle cx="12" cy="13.2" r="3.4"/></svg><span>Photo</span></button>
+    <button type="button" class="micb" id="micBtn" data-act="mic" aria-label="Record a voice note"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="2.8" width="6" height="11.4" rx="3" fill="currentColor"/><path d="M5.4 11.2a6.6 6.6 0 0 0 13.2 0M12 17.8v3.4"/></svg><svg class="st" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor"/></svg></button>
+    <button type="button" class="ab" data-act="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.3" fill="currentColor"/><circle cx="4.5" cy="12" r="1.3" fill="currentColor"/><circle cx="4.5" cy="18" r="1.3" fill="currentColor"/></svg><span>Notes</span><em id="nBadge" hidden></em></button>
+    <button type="button" class="ab" data-act="save"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M7.5 10.5l4.5 4.5 4.5-4.5M4.5 16.5v3h15v-3"/></svg><span>Save</span><em id="sBadge" class="warn" hidden></em></button>
+  </div>
+</footer>
+
+<canvas id="loupe" hidden></canvas>
+
+<section id="setup" class="sheet" aria-label="Setup">
+  <div class="sh-h"><div class="tt"><h2>Setup</h2></div><button type="button" class="mb" data-act="close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sh-b">
+    <div class="card">
+      <h3>Ready to track</h3>
+      <ul class="ck">
+        <li id="kPlan"><i></i><div><b>Plans</b><span></span></div></li>
+        <li id="kDir"><i></i><div><b>Direction and stride</b><span></span></div><button type="button" class="btn sm" data-act="cal">Calibrate</button></li>
+        <li id="kPos"><i></i><div><b>Your position</b><span></span></div><button type="button" class="btn sm" data-act="fix">Place me</button></li>
+        <li id="kScale"><i></i><div><b>Scale</b><span></span></div><button type="button" class="btn sm" data-act="scale">Set</button></li>
+      </ul>
+      <button type="button" class="btn pri wide" data-act="start" id="ckStart">Start tracking</button>
+    </div>
+
+    <div class="card">
+      <h3>Direction and stride</h3>
+      <p id="dirInfo"></p>
+      <div class="row"><button type="button" class="btn" data-act="cal">Calibration walk (best)</button><button type="button" class="btn" data-act="align">Align to a line</button><button type="button" class="btn" data-act="north">Use north arrow</button></div>
+      <div class="field"><label>Heading from</label><div class="seg" id="segSrc"><button type="button" data-v="gyro">Gyroscope</button><button type="button" data-v="compass">Compass</button></div></div>
+      <p class="hint" id="srcHint"></p>
+      <div class="field" id="fDecl"><label for="decl">Declination</label><input id="decl" type="number" step="0.1" inputmode="decimal"><span>° east is +; Philadelphia is about −11.5</span></div>
+    </div>
+
+    <div class="card">
+      <h3>Steps</h3>
+      <canvas id="scope"></canvas>
+      <div class="scopeinfo"><span>Steps counted <b id="scSteps">0</b></span><span id="scHead">No sensor data yet</span></div>
+      <div class="field"><label for="sens">Sensitivity</label><input type="range" id="sens" min="0.4" max="2" step="0.05"><span id="sensV"></span></div>
+      <p class="hint">Walk 20 steps and check the count. Missed steps: slide left. Extra steps: slide right.</p>
+      <div class="field"><label for="stride">Stride</label><input id="stride" inputmode="decimal" autocomplete="off"><span id="strideU">ft</span></div>
+      <label class="tog"><input type="checkbox" id="tAdapt"><span>Adjust stride to walking pace</span></label>
+      <label class="tog"><input type="checkbox" id="tLearn"><span>Learn from my fixes (tunes heading and stride)</span></label>
+    </div>
+
+    <div class="card">
+      <h3>Scale</h3>
+      <p id="scaleInfo"></p>
+      <div class="row"><button type="button" class="btn" data-act="scale">Set by tapping two points</button></div>
+      <div class="field"><label>Units</label><div class="seg" id="segUnit"><button type="button" data-v="ft">Feet</button><button type="button" data-v="m">Meters</button></div></div>
+    </div>
+
+    <div class="card">
+      <h3>Voice notes and photos</h3>
+      <p>Recordings and photos are stored on this phone the moment you make them. Save a copy to Files now and then as a second safety.</p>
+      <div class="field"><label>Photo size</label><div class="seg" id="segPhoto"><button type="button" data-v="1600">Standard</button><button type="button" data-v="2400">Large</button></div></div>
+      <p class="hint" id="stor"></p>
+    </div>
+
+    <div class="card">
+      <h3>Read the plan with Claude</h3>
+      <p>Finds the column grid, the dimensions between grid lines, the drawing scale and the north arrow on this level, so notes get grid locations like C–D / 2–3.</p>
+      <div id="clOut"></div>
+      <div class="row"><button type="button" class="btn" data-act="claude" id="clBtn">Read this level</button></div>
+      <p class="hint">Needs signal and your API key, set below. Levels that already show a grid do not need it.</p>
+    </div>
+
+    <div class="card" id="cKey">
+      <h3>Claude API key</h3>
+      <p>Kept only on this phone and sent only to api.anthropic.com. Each plan read costs a few cents on your API account.</p>
+      <div class="field"><input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…"></div>
+      <div class="row" style="margin-top:10px"><button type="button" class="btn" data-act="keysave">Save key</button><button type="button" class="btn" data-act="keyclear">Forget key</button></div>
+      <div class="field"><label for="model">Model</label><select id="model"><option value="claude-opus-5-5">Claude Opus 5.5</option><option value="claude-fable-5-2">Claude Fable 5.2</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5</option><option value="claude-haiku-5-5">Claude Haiku 5.5 (fastest)</option></select></div>
+    </div>
+
+    <div class="card">
+      <h3>Plans</h3>
+      <p id="planInfo"></p>
+      <div id="lvList"></div>
+      <div class="row" style="margin-top:10px"><button type="button" class="btn" data-act="pack">Load a plan pack</button><button type="button" class="btn" data-act="load">Add a level (photo or PDF)</button><button type="button" class="btn" data-act="sample">Sample garage</button></div>
+      <p class="hint">A plan pack is one file with every level of a building, made for you from the drawings. It stays on this phone.</p>
+    </div>
+
+    <div class="card">
+      <h3>How it works</h3>
+      <p>The dot moves one stride for each step the phone feels, in the direction the top of the phone points. GPS is not used; it does not work indoors.</p>
+      <p>Expect an error of 3 to 5% of the distance walked, about ±4 ft after 100 ft. Each Fix brings it back to zero. A note is pinned where the dot was when you started talking; move it by tapping the plan if the dot had drifted.</p>
+      <p>Keep this page open in Safari with the screen on. Steps are not counted and recording stops while the phone is locked or another app is in front.</p>
+      <p class="hint" id="ver"></p>
+      <div class="row" style="margin-top:12px"><button type="button" class="btn danger" data-act="reset">Erase everything on this phone</button></div>
+    </div>
+  </div>
+</section>
+
+<section id="nsheet" class="sheet" aria-label="Notes">
+  <div class="sh-h"><div class="tt"><h2>Notes</h2></div><button type="button" class="mb" data-act="close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sh-b">
+    <div class="card">
+      <h3 id="npT"></h3>
+      <div class="gauge"><i id="npG"></i></div>
+      <p id="npS"></p>
+      <div class="row"><button type="button" class="btn pri" data-act="save">Save a copy</button><button type="button" class="btn" data-act="newpart" id="npNew">Start a new part</button></div>
+    </div>
+    <div class="card"><ul class="nlist" id="nList"></ul></div>
+    <div class="card" id="nOldCard" hidden><h3>Earlier parts on this phone</h3><ul class="nlist" id="nOld"></ul></div>
+  </div>
+</section>
+
+<section id="esheet" class="sheet" aria-label="Note">
+  <div class="sh-h"><div class="tt"><h2 id="eT">Note</h2><span id="eS"></span></div><button type="button" class="btn pri sm" data-act="edone">Done</button></div>
+  <div class="sh-b">
+    <div class="card">
+      <h3>Voice</h3>
+      <ul class="clips" id="eClips"></ul>
+      <button type="button" class="btn" id="eRec" data-act="erec">Record voice</button>
+    </div>
+    <div class="card">
+      <h3>Photos</h3>
+      <div class="pgrid" id="ePhotos"></div>
+      <div class="row"><button type="button" class="btn" data-act="ecam">Take a photo</button><button type="button" class="btn" data-act="elib">From library</button></div>
+    </div>
+    <div class="card">
+      <h3>Condition and quantity</h3>
+      <div class="chips" id="eTags"></div>
+      <div class="field"><label for="eQty">Quantity</label><input id="eQty" inputmode="decimal" autocomplete="off" placeholder="12"><div class="seg" id="eUnit"><button type="button" data-v="SF">SF</button><button type="button" data-v="LF">LF</button><button type="button" data-v="EA">EA</button></div></div>
+      <p class="hint">Optional. Your recording is enough; these make the mark-up faster and guard against a noisy clip.</p>
+    </div>
+    <div class="card">
+      <h3>Written note</h3>
+      <textarea id="eText" rows="3" placeholder="Type here, or tap the microphone on the keyboard to dictate."></textarea>
+    </div>
+    <div class="card">
+      <h3>Location</h3>
+      <p id="eLoc"></p>
+      <div class="row"><button type="button" class="btn" data-act="emove">Move on plan</button><button type="button" class="btn danger" data-act="edel">Delete note</button></div>
+    </div>
+  </div>
+</section>
+
+<section id="ssheet" class="sheet" aria-label="Save a copy">
+  <div class="sh-h"><div class="tt"><h2>Save a copy</h2></div><button type="button" class="mb" data-act="close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sh-b">
+    <div class="card">
+      <h3 id="svT"></h3>
+      <p id="svP"></p>
+      <div id="svFiles"></div>
+      <button type="button" class="btn pri wide" id="svGo" data-act="svshare">Save to Files</button>
+    </div>
+    <div class="card">
+      <h3>Start a new part</h3>
+      <p id="svNewP"></p>
+      <button type="button" class="btn" data-act="newpart" id="svNew">Start a new part</button>
+    </div>
+    <div class="card" id="svOldCard" hidden><h3>Earlier parts on this phone</h3><div id="svOld"></div></div>
+    <div class="card">
+      <h3>What is in a copy</h3>
+      <p>One .zip file with every recording and photo in the part, the note list with level, grid location and plan coordinates (notes.json and notes.csv), a readable report.html and a marked picture of each level.</p>
+      <p>Saving never changes the plan, your position or your notes. Upload the newest copy of each part to Claude to have the notes transcribed and marked on the drawings.</p>
+    </div>
+  </div>
+</section>
+
+<div id="viewer" hidden>
+  <img id="vImg" alt="Photo">
+  <div class="row"><button type="button" class="btn danger" data-act="vdel">Delete</button><button type="button" class="btn" id="vShare" data-act="vshare" hidden>Save to Photos</button><button type="button" class="btn" data-act="vclose">Close</button></div>
+</div>
+
+<div id="modal" hidden>
+  <form class="mcard" id="mForm">
+    <h3 id="mT"></h3>
+    <p id="mP"></p>
+    <input id="mI" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="row end"><button type="button" class="btn" id="mNo">Cancel</button><button type="submit" class="btn pri" id="mOk">OK</button></div>
+  </form>
+</div>
+
+<input type="file" id="file" accept="image/*,application/pdf,.pdf" hidden>
+<input type="file" id="pack" accept=".json,.planpack,application/json" hidden>
+<input type="file" id="cam" accept="image/*" capture="environment" hidden>
+<input type="file" id="lib" accept="image/*" multiple hidden>
+<input type="file" id="tagcam" accept="image/*" capture="environment" hidden>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const btn = (c, x, fn) => { const b = el('button', c, x); b.type = 'button'; if (fn) b.onclick = fn; return b; };
+const cv = $('#plan'), ctx = cv.getContext('2d');
+const VERSION = '2.0', D2R = Math.PI / 180, R2D = 180 / Math.PI, FT = 0.3048, MB = 1048576;
+const DISP = '"Barlow Semi Condensed",Barlow,-apple-system,system-ui,sans-serif';
+const n360 = a => ((a % 360) + 360) % 360;
+const adiff = (a, b) => ((b - a) % 360 + 540) % 360 - 180;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const hyp = Math.hypot;
+const bearingOf = (dx, dy) => n360(Math.atan2(dx, -dy) * R2D);
+const bearing = (A, B) => bearingOf(B.x - A.x, B.y - A.y);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const wideMQ = matchMedia('(min-width:900px)');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const r1 = v => Math.round(v * 10) / 10;
+const pad = (n, w = 2) => String(n).padStart(w, '0');
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const fmtDur = (ms, floor) => { const s = Math.max(0, (floor ? Math.floor : Math.round)(ms / 1000)); return `${Math.floor(s / 60)}:${pad(s % 60)}`; };
+const fmtSize = b => b >= 1024 * MB ? `${(b / MB / 1024).toFixed(1)} GB` : b >= MB ? `${(b / MB).toFixed(b >= 10 * MB ? 0 : 1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
+const fmtClock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const slug = s => String(s || '').normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'plan';
+
+/* ---------- state ---------- */
+const LS = 'plantrack.v2', LSK = 'plantrack.key';
+const S = {
+  unit: 'ft', strideM: 0.74, strideP: 0, ampRef: 0, adaptive: true, learn: true,
+  src: 'gyro', off: { gyro: null, compass: null }, northAngle: null, compNorth: false, decl: -11.5, sens: 0.9,
+  model: 'claude-opus-5-5', showGrid: true, headingUp: false, photoMax: 1600,
+  setId: null, setName: '', levels: [], cur: null, autoPack: null,
+  pxPerM: 0, grid: null, cl: null, trail: [], fixes: [],
+  pos: null, lastFix: null, steps: 0, lastBearing: null, demo: false, seen: false, calAt: 0, wasTracking: false,
+  notes: [], parts: [], part: null, seq: 0, snooze: 0
+};
+const PKEYS = ['unit', 'strideM', 'strideP', 'ampRef', 'adaptive', 'learn', 'src', 'off', 'northAngle', 'compNorth', 'decl', 'sens', 'model', 'showGrid', 'headingUp', 'photoMax', 'setId', 'setName', 'cur', 'autoPack', 'pos', 'lastFix', 'steps', 'lastBearing', 'demo', 'seen', 'calAt', 'wasTracking', 'parts', 'part', 'seq', 'snooze'];
+const LV = ['pxPerM', 'grid', 'cl', 'trail', 'fixes'];
+let plan = null, key = '', tracking = false, follow = false, mode = null, sheetId = null, uiDue = false, undoSnap = null, fixCtx = null;
+const tool = { A: null, B: null };
+const Cal = { A: null, n: 0, amp: 0, g: [0, 0, 0], c: [0, 0, 0] };
+
+function curLevel() { return S.levels.find(l => l.id === S.cur) || null; }
+function syncLevel() { const l = curLevel(); if (l) for (const k of LV) l[k] = S[k]; }
+function loadLevelFields(l) { S.pxPerM = l.pxPerM || 0; S.grid = l.grid || null; S.cl = l.cl || null; S.trail = l.trail || (l.trail = []); S.fixes = l.fixes || (l.fixes = []); }
+function packTrail(tr, max) {
+  let n = 0; const out = [];
+  for (let i = tr.length - 1; i >= 0 && n < max; i--) { const seg = tr[i].slice(-(max - n)); n += seg.length; out.unshift(seg.map(p => [r1(p.x), r1(p.y)])); }
+  return out;
+}
+const unpackTrail = a => Array.isArray(a) ? a.map(seg => seg.map(p => ({ x: p[0], y: p[1] }))) : [];
+function levelOut(l, max) { return { id: l.id, name: l.name, sub: l.sub || '', ppmY: l.ppmY || 0, w: l.w, h: l.h, src: l.src || null, sample: l.sample || 0, pxPerM: l.pxPerM || 0, grid: l.grid || null, cl: l.cl || null, fixes: (l.fixes || []).slice(-200), trail: packTrail(l.trail || [], max) }; }
+function persistNow() {
+  clearTimeout(persist.t);
+  try {
+    syncLevel();
+    const o = { v: 2 };
+    for (const k of PKEYS) o[k] = S[k];
+    o.levels = S.levels.map(l => levelOut(l, 3000));
+    localStorage.setItem(LS, JSON.stringify(o));
+  } catch (e) { /* storage blocked or full */ }
+}
+function persist() { clearTimeout(persist.t); persist.t = setTimeout(persistNow, 400); }
+function restore() {
+  try {
+    const o = JSON.parse(localStorage.getItem(LS) || 'null');
+    if (!o || typeof o !== 'object') return false;
+    for (const k of PKEYS) if (k in o) S[k] = o[k];
+    S.off = Object.assign({ gyro: null, compass: null }, o.off || {});
+    S.parts = Array.isArray(o.parts) ? o.parts : [];
+    S.levels = Array.isArray(o.levels) ? o.levels.map(l => Object.assign({}, l, { trail: unpackTrail(l.trail), fixes: Array.isArray(l.fixes) ? l.fixes : [] })) : [];
+    return true;
+  } catch (e) { return false; }
+}
+const IDB = {
+  open() {
+    if (!this.p) this.p = new Promise((ok, no) => {
+      const r = indexedDB.open('plantrack', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+    });
+    return this.p;
+  },
+  async tx(m, fn) {
+    const db = await this.open();
+    return new Promise((ok, no) => {
+      const t = db.transaction('kv', m), r = fn(t.objectStore('kv'));
+      t.oncomplete = () => ok(r && r.result); t.onerror = () => no(t.error); t.onabort = () => no(t.error || new Error('storage is full'));
+    });
+  },
+  range(p) { return IDBKeyRange.bound(p, p + '￿'); },
+  put(k, v) { return this.tx('readwrite', s => s.put(v, k)); },
+  get(k) { return this.tx('readonly', s => s.get(k)); },
+  del(k) { return this.tx('readwrite', s => s.delete(k)); },
+  all(p) { return this.tx('readonly', s => s.getAll(this.range(p))); },
+  keys(p) { return this.tx('readonly', s => s.getAllKeys(this.range(p))); },
+  clear() { return this.tx('readwrite', s => s.clear()); }
+};
+
+/* ---------- view ---------- */
+const V = { cx: 0, cy: 0, s: 1, rot: 0, W: 1, H: 1, ox: 0, oy: 0, dpr: 1, top: 0, bot: 0, bannerB: 0 };
+let needDraw = true, pattern = null;
+const dirty = () => { needDraw = true; };
+const scheduleUI = () => { uiDue = true; };
+function measure() {
+  V.W = innerWidth; V.H = innerHeight; V.dpr = Math.min(window.devicePixelRatio || 1, 3);
+  cv.width = Math.round(V.W * V.dpr); cv.height = Math.round(V.H * V.dpr);
+  V.top = $('#top').getBoundingClientRect().bottom - 10;
+  const dk = $('#dock').getBoundingClientRect();
+  V.bot = wideMQ.matches ? 0 : Math.max(0, V.H - dk.top);
+  V.ox = V.W / 2; V.oy = (V.top + V.H - V.bot) / 2;
+  const b = wideMQ.matches ? 24 : V.bot + 14;
+  $('#toast').style.bottom = b + 'px'; $('#mapbtns').style.bottom = (b + 76) + 'px';
+  pattern = null; dirty();
+}
+function p2s(v, x, y) { const dx = x - v.cx, dy = y - v.cy, c = Math.cos(v.rot), s = Math.sin(v.rot); return [v.ox + v.s * (c * dx - s * dy), v.oy + v.s * (s * dx + c * dy)]; }
+function s2p(v, X, Y) { const dx = (X - v.ox) / v.s, dy = (Y - v.oy) / v.s, c = Math.cos(v.rot), s = Math.sin(v.rot); return [v.cx + c * dx + s * dy, v.cy - s * dx + c * dy]; }
+function fitScale() { return plan ? Math.min((V.W - 32) / plan.w, (V.H - V.top - V.bot - 24) / plan.h) : 1; }
+function fitView() { if (!plan) return; V.s = fitScale(); V.cx = plan.w / 2; V.cy = plan.h / 2; dirty(); }
+function centerOn(p, s) { if (s) V.s = clamp(s, fitScale() * 0.5, 8); V.cx = p.x; V.cy = p.y; dirty(); }
+/* zoom to a walking scale: about 120 ft across the screen */
+function workZoom() { const t = S.pxPerM ? V.W / (36 * S.pxPerM) : fitScale() * 2.5; if (V.s < t * 0.8) { V.s = clamp(t, fitScale() * 0.5, 8); dirty(); } }
+function makePattern(c) {
+  const p = document.createElement('canvas'); p.width = p.height = 22;
+  const x = p.getContext('2d'); x.fillStyle = 'rgba(255,255,255,.055)'; x.beginPath(); x.arc(11, 11, 1.1, 0, Math.PI * 2); x.fill();
+  return c.createPattern(p, 'repeat');
+}
+function toolPts() {
+  if (!mode) return [];
+  if (mode === 'calWalk' || mode === 'calB') return Cal.A ? [Cal.A] : [];
+  return [tool.A, tool.B].filter(Boolean);
+}
+function scene() {
+  return { img: plan.img, w: plan.w, h: plan.h, grid: S.showGrid ? S.grid : null, trail: S.trail, fixes: S.fixes, notes: S.notes.filter(n => n.lvl === S.cur && n.x != null), me: true, hot: hotNote() };
+}
+/* draws one level: sc = { img, w, h, grid, trail, fixes, notes, me, hot } */
+function render(c, v, main, sc) {
+  c.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
+  c.fillStyle = '#1c2128'; c.fillRect(0, 0, v.W, v.H);
+  if (main) { if (!pattern) pattern = makePattern(c); c.fillStyle = pattern; c.fillRect(0, 0, v.W, v.H); }
+  if (!sc || !sc.img) return;
+  const lw = 1 / v.s, T = sc.me ? toolPts() : [];
+  c.save();
+  c.translate(v.ox, v.oy); c.rotate(v.rot); c.scale(v.s, v.s); c.translate(-v.cx, -v.cy);
+  if (main) { c.save(); c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 26; c.shadowOffsetY = 6; c.fillStyle = '#fff'; c.fillRect(0, 0, sc.w, sc.h); c.restore(); }
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  c.drawImage(sc.img, 0, 0, sc.w, sc.h);
+  if (sc.grid) {
+    const ex = Math.max(sc.w, sc.h) * 0.03;
+    c.save(); c.strokeStyle = 'rgba(232,170,0,.7)'; c.lineWidth = 1.6 * lw; c.setLineDash([10 * lw, 7 * lw]); c.beginPath();
+    for (const l of sc.grid.v) { c.moveTo(l.p, -ex); c.lineTo(l.p, sc.h + ex); }
+    for (const l of sc.grid.h) { c.moveTo(-ex, l.p); c.lineTo(sc.w + ex, l.p); }
+    c.stroke(); c.restore();
+  }
+  if (sc.trail && sc.trail.length) {
+    c.save(); c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = 'rgba(47,140,255,.92)'; c.lineWidth = 3.5 * lw; c.beginPath();
+    for (const seg of sc.trail) { if (seg.length < 2) continue; c.moveTo(seg[0].x, seg[0].y); for (let i = 1; i < seg.length; i++) c.lineTo(seg[i].x, seg[i].y); }
+    c.stroke();
+    c.strokeStyle = 'rgba(255,122,26,.95)'; c.lineWidth = 2.2 * lw; c.setLineDash([5 * lw, 4 * lw]); c.beginPath();
+    for (const f of sc.fixes || []) if (f.fx != null) { c.moveTo(f.fx, f.fy); c.lineTo(f.x, f.y); }
+    c.stroke(); c.restore();
+  }
+  if (T.length === 2) {
+    c.save(); c.strokeStyle = '#ff7a1a'; c.fillStyle = '#ff7a1a'; c.lineWidth = 3 * lw;
+    c.beginPath(); c.moveTo(T[0].x, T[0].y); c.lineTo(T[1].x, T[1].y); c.stroke();
+    if (mode !== 'scaleB') {
+      const a = Math.atan2(T[1].y - T[0].y, T[1].x - T[0].x), h = 18 * lw;
+      c.beginPath(); c.moveTo(T[1].x, T[1].y);
+      c.lineTo(T[1].x - h * Math.cos(a - 0.45), T[1].y - h * Math.sin(a - 0.45));
+      c.lineTo(T[1].x - h * Math.cos(a + 0.45), T[1].y - h * Math.sin(a + 0.45)); c.closePath(); c.fill();
+    }
+    c.restore();
+  }
+  c.restore();
+  if (sc.grid && (main || v.labels)) drawGridLabels(c, v, sc);
+  for (const f of sc.fixes || []) { const q = p2s(v, f.x, f.y); ring(c, q[0], q[1]); }
+  let hot = null;
+  for (const n of sc.notes || []) { if (n.id === sc.hot) hot = n; else drawPin(c, v, n, false); }
+  if (hot) drawPin(c, v, hot, true);
+  for (const p of T) { const q = p2s(v, p.x, p.y); cross(c, q[0], q[1]); }
+  if (sc.me && S.pos) drawMe(c, v);
+}
+function ring(c, X, Y) { c.beginPath(); c.arc(X, Y, 6.5, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#ff7a1a'; c.stroke(); }
+function cross(c, X, Y) {
+  c.save(); c.strokeStyle = '#ff7a1a'; c.lineWidth = 3; c.beginPath(); c.arc(X, Y, 11, 0, Math.PI * 2);
+  c.moveTo(X - 19, Y); c.lineTo(X - 6, Y); c.moveTo(X + 6, Y); c.lineTo(X + 19, Y); c.moveTo(X, Y - 19); c.lineTo(X, Y - 6); c.moveTo(X, Y + 6); c.lineTo(X, Y + 19);
+  c.stroke(); c.restore();
+}
+function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function drawPin(c, v, n, hot) {
+  const [X, Y] = p2s(v, n.x, n.y), t = String(n.n);
+  c.save(); c.font = `700 15px ${DISP}`;
+  const w = Math.max(26, c.measureText(t).width + 14), h = 24, top = Y - h - 10;
+  c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(X, Y + 1, 5, 2.5, 0, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = '#17140a'; c.lineWidth = 2; c.beginPath(); c.moveTo(X, Y); c.lineTo(X, top + h); c.stroke();
+  c.fillStyle = hot ? '#ff7a1a' : '#ffd23f'; rr(c, X - w / 2, top, w, h, 7); c.fill(); c.stroke();
+  c.fillStyle = hot ? '#fff' : '#17140a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, X, top + h / 2 + 1);
+  c.restore();
+}
+function drawMe(c, v) {
+  const [X, Y] = p2s(v, S.pos.x, S.pos.y);
+  const live = liveBearing(), b = live != null ? live : S.lastBearing;
+  const aligned = S.off[S.src] != null || S.demo, rp = driftPx() * v.s;
+  c.save();
+  if (rp > 12) { c.beginPath(); c.arc(X, Y, rp, 0, Math.PI * 2); c.fillStyle = 'rgba(47,140,255,.10)'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = 'rgba(47,140,255,.5)'; c.stroke(); }
+  if (b != null && aligned) {
+    const a = b * D2R + v.rot - Math.PI / 2, R = 80;
+    const g = c.createRadialGradient(X, Y, 4, X, Y, R);
+    g.addColorStop(0, `rgba(47,140,255,${live != null ? 0.6 : 0.35})`); g.addColorStop(1, 'rgba(47,140,255,0)');
+    c.fillStyle = g; c.beginPath(); c.moveTo(X, Y); c.arc(X, Y, R, a - 0.48, a + 0.48); c.closePath(); c.fill();
+  }
+  c.beginPath(); c.arc(X, Y, 10, 0, Math.PI * 2); c.fillStyle = aligned ? '#2f8cff' : '#8793a0';
+  c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 10; c.fill(); c.shadowBlur = 0;
+  c.lineWidth = 3.5; c.strokeStyle = '#fff'; c.stroke();
+  c.restore();
+}
+function drawGridLabels(c, v, sc) {
+  const m = 20, L = m, R = v.W - m, T = Math.max(v.top, v.bannerB || 0) + m, B = v.H - v.bot - m;
+  if (B - T < 40) return;
+  c.save(); c.font = `700 15px ${DISP}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const placed = [];
+  const draw = (l, P, Q) => {
+    const pt = clipEnd(P, Q, L, R, T, B, -0.03, 1.03); if (!pt) return;
+    const r = Math.max(13, c.measureText(l.label).width / 2 + 6);
+    if (placed.some(q => hyp(q[0] - pt[0], q[1] - pt[1]) < (q[2] + r) * 0.8)) return;
+    placed.push([pt[0], pt[1], r]);
+    c.beginPath(); c.arc(pt[0], pt[1], r, 0, Math.PI * 2); c.fillStyle = '#ffd23f'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#17140a'; c.stroke();
+    c.fillStyle = '#17140a'; c.fillText(l.label, pt[0], pt[1] + 1);
+  };
+  for (const l of sc.grid.v) draw(l, p2s(v, l.p, 0), p2s(v, l.p, sc.h));
+  for (const l of sc.grid.h) draw(l, p2s(v, 0, l.p), p2s(v, sc.w, l.p));
+  c.restore();
+}
+function clipEnd(P, Q, L, R, T, B, tmin, tmax) {
+  const dx = Q[0] - P[0], dy = Q[1] - P[1]; let t0 = tmin, t1 = tmax;
+  for (const [p, q] of [[-dx, P[0] - L], [dx, R - P[0]], [-dy, P[1] - T], [dy, B - P[1]]]) {
+    if (Math.abs(p) < 1e-9) { if (q < 0) return null; continue; }
+    const r = q / p;
+    if (p < 0) { if (r > t0) t0 = r; } else if (r < t1) t1 = r;
+  }
+  if (t0 > t1) return null;
+  const A = [P[0] + dx * t0, P[1] + dy * t0], Z = [P[0] + dx * t1, P[1] + dy * t1];
+  return (A[1] < Z[1] - 0.5 || (Math.abs(A[1] - Z[1]) <= 0.5 && A[0] <= Z[0])) ? A : Z;
+}
+
+/* ---------- sensors ---------- */
+const Sens = {
+  on: false, gotMotion: false, gotOrient: false, lastT: 0, lp: 0, base: 0, g: [0, 0, 0],
+  st: 0, peak: 0, trough: 0, stT: 0, lastStep: 0,
+  gyroH: null, gyroS: null, compH: null, compS: null, compAcc: -1,
+  accG: [0, 0, 0], accC: [0, 0, 0], accT: 0, recent: [], lastUI: 0,
+  tr: new Float32Array(300), tk: new Uint8Array(300), ti: 0,
+  diffBefore: null, rebase: 0
+};
+let sensP = null, wakeLock = null;
+function ensureSensors() {
+  if (Sens.on) return Promise.resolve(true);
+  if (sensP) return sensP;
+  if (!window.isSecureContext) { toast('Motion sensors need an https address. Open this page from https://, not as a file.', { ms: 7000 }); return Promise.resolve(false); }
+  // both requests start inside the tap; iOS shows one prompt that covers motion and orientation
+  let reqM, reqO;
+  try {
+    reqM = window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function' ? DeviceMotionEvent.requestPermission() : Promise.resolve('granted');
+    reqO = window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function' ? DeviceOrientationEvent.requestPermission().catch(() => 'unknown') : Promise.resolve('granted');
+  } catch (e) { return Promise.resolve(false); }
+  sensP = Promise.all([reqM, reqO]).then(([m]) => {
+    if (m !== 'granted') { toast('Motion access was blocked. Close this tab, open the page again and tap Allow.', { ms: 8000 }); return false; }
+    addEventListener('devicemotion', onMotion); addEventListener('deviceorientation', onOrient);
+    Sens.on = true; updateUI();
+    setTimeout(() => { if (!Sens.gotMotion) toast('No motion data yet. Use Safari on your iPhone; computers have no motion sensors.', { ms: 6000 }); }, 2500);
+    return true;
+  }).catch(() => { toast('Motion access needs a tap on Allow. Try again.'); return false; })
+    .finally(() => { sensP = null; });
+  return sensP;
+}
+async function keepAwake(on) {
+  try {
+    if (on && 'wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+    if (!on && wakeLock) { const w = wakeLock; wakeLock = null; await w.release(); }
+  } catch (e) { /* not supported */ }
+}
+function onMotion(e) {
+  const ag = e.accelerationIncludingGravity; if (!ag || ag.x == null) return;
+  const t = e.timeStamp > 0 ? e.timeStamp : performance.now();
+  let dt = Sens.lastT ? (t - Sens.lastT) / 1000 : 1 / 60;
+  if (!(dt > 0) || dt > 0.25) dt = 1 / 60;
+  Sens.lastT = t; Sens.gotMotion = true;
+  const a = e.acceleration; let v;
+  if (a && a.x != null && a.y != null && a.z != null) {
+    const gx = ag.x - a.x, gy = ag.y - a.y, gz = ag.z - a.z, gn = hyp(gx, gy, gz) || 1;
+    v = (a.x * gx + a.y * gy + a.z * gz) / gn;
+  } else {
+    const k = 1 - Math.exp(-dt / 0.6), g = Sens.g;
+    g[0] += k * (ag.x - g[0]); g[1] += k * (ag.y - g[1]); g[2] += k * (ag.z - g[2]);
+    const gn = hyp(g[0], g[1], g[2]) || 1;
+    v = ((ag.x - g[0]) * g[0] + (ag.y - g[1]) * g[1] + (ag.z - g[2]) * g[2]) / gn;
+  }
+  Sens.lp += (1 - Math.exp(-2 * Math.PI * 3.2 * dt)) * (v - Sens.lp);
+  Sens.base += (1 - Math.exp(-2 * Math.PI * 0.2 * dt)) * (Sens.lp - Sens.base);
+  const s = Sens.lp - Sens.base;
+  Sens.tr[Sens.ti] = s; Sens.tk[Sens.ti] = detect(s, t) ? 1 : 0;
+  Sens.ti = (Sens.ti + 1) % Sens.tr.length;
+}
+/* one step = vertical acceleration rises past +T, falls past -0.45T, then recovers */
+function detect(s, t) {
+  const T = S.sens;
+  if (Sens.st === 0) { if (s > T) { Sens.st = 1; Sens.peak = s; Sens.stT = t; } }
+  else if (Sens.st === 1) {
+    if (s > Sens.peak) Sens.peak = s;
+    if (s < -T * 0.45) { Sens.st = 2; Sens.trough = s; }
+    else if (t - Sens.stT > 1400) Sens.st = 0;
+  } else {
+    if (s < Sens.trough) Sens.trough = s;
+    if (s > -T * 0.12 || t - Sens.stT > 2000) {
+      Sens.st = 0;
+      if (t - Sens.lastStep > 270) { Sens.lastStep = t; onStep(Sens.peak - Sens.trough, t); return true; }
+    }
+  }
+  return false;
+}
+/* heading of the direction the phone faces: blend of the screen-up axis and the back axis, weighted by tilt */
+function fwdHeading(al, be, ga, sa) {
+  const a = al * D2R, b = be * D2R, g = ga * D2R;
+  const cA = Math.cos(a), sA = Math.sin(a), cB = Math.cos(b), sB = Math.sin(b), cG = Math.cos(g), sG = Math.sin(g);
+  const X = [cA * cG - sA * sB * sG, sA * cG + cA * sB * sG, -cB * sG];
+  const Y = [-sA * cB, cA * cB, sB];
+  const Z = [cA * sG + sA * sB * cG, sA * sG - cA * sB * cG, cB * cG];
+  const q = (sa || 0) * D2R, su = Math.sin(q), cu = Math.cos(q);
+  const U = [su * X[0] + cu * Y[0], su * X[1] + cu * Y[1], su * X[2] + cu * Y[2]];
+  const w = Math.sqrt(Math.max(0, 1 - U[2] * U[2]));
+  const vx = w * U[0] - U[2] * Z[0], vy = w * U[1] - U[2] * Z[1];
+  if (hyp(vx, vy) < 0.15) return null;
+  return n360(Math.atan2(vx, vy) * R2D);
+}
+function screenAngle() {
+  if (screen.orientation && typeof screen.orientation.angle === 'number') return screen.orientation.angle;
+  return typeof window.orientation === 'number' ? window.orientation : 0;
+}
+const smoothH = (prev, h, k) => prev == null ? h : n360(prev + adiff(prev, h) * k);
+const addH = (a, h) => { a[0] += Math.sin(h * D2R); a[1] += Math.cos(h * D2R); a[2]++; };
+function takeMean(a) { if (!a[2]) return null; const m = n360(Math.atan2(a[0], a[1]) * R2D); a[0] = a[1] = a[2] = 0; return m; }
+function resetHeadingAcc() { Sens.accG = [0, 0, 0]; Sens.accC = [0, 0, 0]; Sens.accT = performance.now(); }
+function onOrient(e) {
+  const now = performance.now();
+  if (now - Sens.accT > 1200) resetHeadingAcc(); // a step uses at most the last ~1 s of heading
+  if (e.alpha != null) {
+    const h = fwdHeading(e.alpha, e.beta || 0, e.gamma || 0, screenAngle());
+    if (h != null) { Sens.gyroH = h; Sens.gyroS = smoothH(Sens.gyroS, h, 0.3); addH(Sens.accG, h); Sens.gotOrient = true; }
+  }
+  let hc = null;
+  if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) { hc = e.webkitCompassHeading; Sens.compAcc = typeof e.webkitCompassAccuracy === 'number' ? e.webkitCompassAccuracy : -1; }
+  else if (e.absolute && e.alpha != null) hc = fwdHeading(e.alpha, e.beta || 0, e.gamma || 0, screenAngle());
+  if (hc != null) { Sens.compH = hc; Sens.compS = smoothH(Sens.compS, hc, 0.2); addH(Sens.accC, hc); }
+  Sens.recent.push([now, Sens.gyroH, Sens.compH]);
+  while (Sens.recent.length && now - Sens.recent[0][0] > 2500) Sens.recent.shift();
+  if (Sens.rebase && Sens.gyroH != null && Sens.compH != null && ++Sens.rebase > 15) {
+    // the gyroscope's zero can move while the page is hidden; carry the alignment over using the compass
+    const d = adiff(Sens.gyroH, Sens.compH);
+    if (Sens.diffBefore != null && S.off.gyro != null) { const r = adiff(Sens.diffBefore, d); if (Math.abs(r) > 5) S.off.gyro = n360(S.off.gyro + r); }
+    Sens.rebase = 0;
+  }
+  if (now - Sens.lastUI > 80) { Sens.lastUI = now; dirty(); scheduleUI(); }
+}
+function recentMean(which, ms) {
+  const now = performance.now(), a = [0, 0, 0], i = which === 'g' ? 1 : 2;
+  for (const r of Sens.recent) if (now - r[0] <= ms && r[i] != null) addH(a, r[i]);
+  return takeMean(a);
+}
+const curHeading = () => S.src === 'gyro' ? Sens.gyroS : Sens.compS;
+function liveBearing() { const h = curHeading(), o = S.off[S.src]; return h == null || o == null ? null : n360(h + o); }
+
+/* ---------- dead reckoning ---------- */
+function stepPx(amp) {
+  let k = 1;
+  if (S.adaptive && S.ampRef > 0 && amp > 0) k = clamp(Math.pow(amp / S.ampRef, 0.25), 0.8, 1.25);
+  const base = S.strideP > 0 ? S.strideP : (S.pxPerM > 0 ? S.strideM * S.pxPerM : 0);
+  return base * k;
+}
+function syncStride() { if (S.strideP > 0 && S.pxPerM > 0) S.strideM = S.strideP / S.pxPerM; }
+function setScale(ppm) { const l = curLevel(); if (l && l.ppmY && S.pxPerM > 0) l.ppmY *= ppm / S.pxPerM; S.pxPerM = ppm; syncStride(); }
+function onStep(amp, t) {
+  S.steps++;
+  const hg = takeMean(Sens.accG), hc = takeMean(Sens.accC);
+  Sens.accT = performance.now();
+  const g = hg != null ? hg : Sens.gyroS, cp = hc != null ? hc : Sens.compS;
+  if (mode === 'calWalk') {
+    Cal.n++; Cal.amp += amp; if (g != null) addH(Cal.g, g); if (cp != null) addH(Cal.c, cp);
+    updateBanner(); scheduleUI(); return;
+  }
+  if (mode === 'calB' || !tracking || !S.pos || S.demo) { scheduleUI(); return; }
+  const h = S.src === 'gyro' ? g : cp, off = S.off[S.src], L = stepPx(amp);
+  if (h == null || off == null || !L) { scheduleUI(); return; }
+  const b = n360(h + off), br = b * D2R, dx = L * Math.sin(br), dy = -L * Math.cos(br);
+  S.pos.x += dx; S.pos.y += dy; S.lastBearing = b;
+  if (S.lastFix) { S.lastFix.est[0] += dx; S.lastFix.est[1] += dy; S.lastFix.path += L; S.lastFix.n++; }
+  addTrail(S.pos); dirty(); scheduleUI(); persist();
+  if (!wakeLock && S.steps % 20 === 0) keepAwake(true);
+}
+function addTrail(p) {
+  let seg = S.trail[S.trail.length - 1];
+  if (!seg) { seg = []; S.trail.push(seg); }
+  seg.push({ x: p.x, y: p.y });
+  let n = 0; for (const s of S.trail) n += s.length;
+  while (n > 6000 && S.trail.length) {
+    const s0 = S.trail[0];
+    if (s0.length <= n - 6000) { n -= s0.length; S.trail.shift(); } else { s0.splice(0, n - 6000); n = 6000; }
+  }
+}
+function driftM() {
+  const F = S.lastFix; if (!F || !S.pxPerM) return null;
+  return 0.6 + (S.src === 'gyro' ? 0.04 : 0.06) * F.path / S.pxPerM;
+}
+function driftPx() {
+  const F = S.lastFix; if (!F) return 0;
+  if (S.pxPerM) return driftM() * S.pxPerM;
+  return (S.strideP || 0) + 0.05 * F.path;
+}
+function clearDemo() {
+  if (!S.demo) return;
+  S.demo = false; S.trail.length = 0; S.fixes.length = 0; S.steps = 0; S.pos = null; S.lastFix = null; S.lastBearing = null;
+  S.notes = S.notes.filter(n => !n.demo);
+}
+function snap() { return JSON.stringify({ pos: S.pos, lastFix: S.lastFix, off: S.off, strideP: S.strideP, strideM: S.strideM, tl: S.trail.length, fl: S.fixes.length, cur: S.cur }); }
+function doUndo() {
+  if (!undoSnap) return;
+  const u = JSON.parse(undoSnap); undoSnap = null;
+  if (u.cur !== S.cur) return;
+  Object.assign(S, { pos: u.pos, lastFix: u.lastFix, off: u.off, strideP: u.strideP, strideM: u.strideM });
+  S.trail.length = Math.min(S.trail.length, u.tl); S.fixes.length = Math.min(S.fixes.length, u.fl);
+  dirty(); scheduleUI(); renderSetup(); updateUI(); renderStrip(); persist(); toast('Undone');
+}
+/* a fix tells us where we really are; the gap to the dead-reckoned path tunes heading and stride */
+function learnFrom(p) {
+  const F = S.lastFix, E = F.est, T = [p.x - F.x, p.y - F.y];
+  const le = hyp(E[0], E[1]), lt = hyp(T[0], T[1]);
+  const minPx = S.pxPerM ? 6 * S.pxPerM : 8 * stepPx(0);
+  if (!minPx || le < minPx || lt < minPx * 0.5 || le / Math.max(F.path, 1e-6) < 0.45) return '';
+  const dAng = adiff(bearingOf(E[0], E[1]), bearingOf(T[0], T[1])), ratio = lt / le;
+  if (Math.abs(dAng) > 35 || ratio < 0.6 || ratio > 1.6) return '';
+  const dA = clamp(dAng * 0.5, -15, 15), sc = clamp(1 + (ratio - 1) * 0.5, 0.8, 1.25);
+  S.off[S.src] = n360(S.off[S.src] + dA);
+  if (S.strideP) { S.strideP *= sc; syncStride(); } else S.strideM *= sc;
+  return `Fixed. Tuned heading ${dA >= 0 ? '+' : ''}${dA.toFixed(1)}° and stride ${sc >= 1 ? '+' : ''}${Math.round((sc - 1) * 100)}%`;
+}
+function setFix(p, o = {}) {
+  undoSnap = snap();
+  const prev = S.pos && !S.demo ? { x: S.pos.x, y: S.pos.y } : null;
+  let msg = '';
+  if (!o.noLearn && S.learn && prev && S.lastFix && S.off[S.src] != null) msg = learnFrom(p);
+  if (S.demo) { clearDemo(); undoSnap = null; }
+  S.pos = { x: p.x, y: p.y };
+  S.fixes.push(prev && hyp(prev.x - p.x, prev.y - p.y) > 1 ? { x: p.x, y: p.y, fx: prev.x, fy: prev.y } : { x: p.x, y: p.y });
+  S.trail.push([{ x: p.x, y: p.y }]);
+  S.lastFix = { x: p.x, y: p.y, est: [0, 0], path: 0, n: 0 };
+  resetHeadingAcc();
+  if (!follow && tracking) follow = true;
+  dirty(); scheduleUI(); renderSetup(); updateUI(); renderStrip(); persist();
+  toast(o.msg || msg || 'Position fixed', undoSnap ? { undo: true } : {});
+}
+function gridRef(p, g = S.grid, ppm = S.pxPerM) {
+  if (!g || (!g.v.length && !g.h.length)) return null;
+  const tol = ppm ? 1.5 * ppm : 14 / V.s;
+  const ax = (lines, val) => {
+    if (!lines.length) return null;
+    let best = null, gap = Infinity;
+    for (const l of lines) { const d = Math.abs(l.p - val); if (!best || d < best.d) best = { l, d }; }
+    for (const l of lines) if (l !== best.l) gap = Math.min(gap, Math.abs(l.p - best.l.p));
+    if (best.d <= Math.min(tol, 0.25 * gap)) return { txt: best.l.label, at: best.l };
+    const i = lines.findIndex(l => l.p > val);
+    if (i === 0) return { txt: '<' + lines[0].label, a: lines[0], off: val - lines[0].p };
+    if (i === -1) { const z = lines[lines.length - 1]; return { txt: '>' + z.label, a: z, off: val - z.p }; }
+    return { txt: `${lines[i - 1].label}–${lines[i].label}`, a: lines[i - 1], off: val - lines[i - 1].p };
+  };
+  const vx = ax(g.v, p.x), hy = ax(g.h, p.y);
+  return { short: [vx && vx.txt, hy && hy.txt].filter(Boolean).join(' / '), vx, hy };
+}
+function gridDetail(p, g = S.grid, ppm = S.pxPerM) {
+  const r = gridRef(p, g, ppm); if (!r) return '';
+  const l = curLevel(), py = (l && l.ppmY) || ppm;      // some scans are stretched a little in one direction
+  const part = (o, k) => !o ? null : o.at ? `at ${o.at.label}` : k ? `${fmtLen(Math.abs(o.off) / k, 0)} from ${o.a.label}` : `near ${o.a.label}`;
+  return [part(r.vx, ppm), part(r.hy, py)].filter(Boolean).join(', ');
+}
+
+/* ---------- tap modes ---------- */
+const TAPMODES = new Set(['fix', 'scaleA', 'scaleB', 'calA', 'calB', 'alignA', 'alignB', 'northA', 'northB', 'moveNote']);
+const MODES = {
+  fix: {
+    t: () => fixCtx ? `Tap where you are on ${fixCtx.name}` : 'Tap where you are standing',
+    s: () => fixCtx && fixCtx.keep ? 'Or keep the grid position you had on the last level.' : 'Press and hold to aim with the magnifier.',
+    alt: () => fixCtx ? (fixCtx.keep ? 'Keep' : null) : (S.grid && key) ? 'Column tag photo' : null
+  },
+  scaleA: { t: 'Scale: tap the first point of a known distance', s: 'Two grid lines with a dimension between them work well.' },
+  scaleB: { t: 'Now tap the second point', s: 'You will type the real distance next.' },
+  calA: { t: 'Calibration 1 of 2: tap the spot you are standing on', s: 'Pick a spot you can find on the plan: a column, a stall corner, a door.' },
+  calWalk: { t: 'Walk straight to a spot at least 50 ft away', s: () => `Phone in front of you, top pointing where you walk · ${Cal.n} steps`, go: 'Done walking' },
+  calB: { t: 'Calibration 2 of 2: tap where you stopped', s: () => `${Cal.n} steps counted` },
+  alignA: { t: 'Align: tap the start of a straight line you can stand on', s: 'A drive aisle or a row of columns.' },
+  alignB: { t: 'Tap the far end of that line', s: 'The arrow shows the direction to face.' },
+  alignSet: { t: 'Point the top of your phone along the arrow, then tap Set', s: () => Sens.gotOrient ? 'Hold still for a second first.' : 'Waiting for the gyroscope…', go: 'Set' },
+  northA: { t: 'North arrow: tap its tail', s: 'Compass headings will be matched to it.' },
+  northB: { t: 'Now tap the tip of the north arrow', s: '' },
+  moveNote: { t: () => `Tap the exact spot for note ${mvNote ? mvNote.n : ''}`, s: 'Pinch to zoom. Press and hold to aim with the magnifier.' }
+};
+const dyn = v => typeof v === 'function' ? v() : (v || '');
+function setMode(m) {
+  if (m === 'scaleA' || m === 'alignA' || m === 'northA') { tool.A = null; tool.B = null; }
+  mode = m; toggleLvMenu(false);
+  const b = $('#banner');
+  if (!m) { b.hidden = true; V.bannerB = 0; dirty(); updateUI(); renderStrip(); return; }
+  updateBanner(); b.hidden = false;
+  requestAnimationFrame(() => { V.bannerB = b.hidden ? 0 : b.getBoundingClientRect().bottom; dirty(); });
+  dirty(); updateUI(); renderStrip();
+}
+function updateBanner() {
+  const d = MODES[mode]; if (!d) return;
+  $('#bT').textContent = dyn(d.t); $('#bS').textContent = dyn(d.s);
+  const go = $('#bGo'); go.hidden = !d.go; if (d.go) go.textContent = d.go;
+  const alt = $('#bAlt'), at = d.alt ? d.alt() : null; alt.hidden = !at; if (at) alt.textContent = at;
+}
+function endMode() { if (mode === 'calWalk' || mode === 'calB' || mode === 'calA') Cal.A = null; tool.A = tool.B = null; fixCtx = null; mvNote = null; setMode(null); }
+$('#bNo').onclick = () => endMode();
+$('#bGo').onclick = () => { if (mode === 'calWalk') setMode('calB'); else if (mode === 'alignSet') alignSet(); };
+$('#bAlt').onclick = () => {
+  if (mode !== 'fix') return;
+  if (fixCtx && fixCtx.keep) { const nm = fixCtx.name; endMode(); toast(`Kept your grid position on ${nm}. Tap Fix at the next spot you can find.`, { ms: 5000 }); }
+  else $('#tagcam').click();
+};
+function placeTap(p) {
+  switch (mode) {
+    case 'fix': endMode(); setFix(p); break;
+    case 'scaleA': tool.A = p; setMode('scaleB'); break;
+    case 'scaleB': tool.B = p; dirty(); scaleFinish(); break;
+    case 'calA': calStart(p); break;
+    case 'calB': calFinish(p); break;
+    case 'alignA': tool.A = p; setMode('alignB'); break;
+    case 'alignB': tool.B = p; setMode('alignSet'); break;
+    case 'northA': tool.A = p; setMode('northB'); break;
+    case 'northB': tool.B = p; northFinish(); break;
+    case 'moveNote': { const n = mvNote; endMode(); if (n) moveNoteTo(n, p); break; }
+  }
+}
+function calStart(p) {
+  Object.assign(Cal, { A: p, n: 0, amp: 0, g: [0, 0, 0], c: [0, 0, 0] });
+  resetHeadingAcc();
+  if (S.demo) clearDemo();
+  S.pos = { x: p.x, y: p.y }; S.lastFix = null;
+  setMode('calWalk');
+}
+function calFinish(B) {
+  const A = Cal.A, dpx = hyp(B.x - A.x, B.y - A.y), n = Cal.n;
+  if (n < 8 || dpx < 5) { endMode(); toast('Too short. Walk at least 15 steps in a straight line and try again.'); return; }
+  const gm = Cal.g[2] ? n360(Math.atan2(Cal.g[0], Cal.g[1]) * R2D) : null, gR = Cal.g[2] ? hyp(Cal.g[0], Cal.g[1]) / Cal.g[2] : 0;
+  const cm = Cal.c[2] ? n360(Math.atan2(Cal.c[0], Cal.c[1]) * R2D) : null, brg = bearing(A, B);
+  const before = snap();
+  S.strideP = dpx / n; S.ampRef = Cal.amp / n; syncStride();
+  if (gm != null) S.off.gyro = n360(brg - gm);
+  if (cm != null) { S.off.compass = n360(brg - cm); S.compNorth = false; }
+  S.calAt = Date.now(); S.pos = null; S.lastFix = null;
+  endMode(); workZoom(); follow = true;
+  const sm = S.pxPerM ? S.strideP / S.pxPerM : null;
+  let msg = `Calibrated: ${n} steps, stride ${fmtStride()}.`;
+  if (gm == null && cm == null) msg += ' No heading came through, so direction is not set.';
+  else if (sm != null && (sm < 0.45 || sm > 1.05)) msg += ' That stride is unusual: check the two spots you tapped and the scale.';
+  else if (gR && gR < 0.93) msg += ' Your direction wandered; a straighter walk will track better.';
+  setFix(B, { noLearn: true, msg });
+  undoSnap = before;
+}
+function alignSet() {
+  const brg = bearing(tool.A, tool.B), g = recentMean('g', 900), c = recentMean('c', 900);
+  if (g == null && c == null) { toast('No heading yet. Allow motion access, then try again.'); return; }
+  if (g != null) S.off.gyro = n360(brg - g);
+  if (c != null) { S.off.compass = n360(brg - c); S.compNorth = false; }
+  if (S.lastFix) Object.assign(S.lastFix, { est: [0, 0], path: 0, n: 0 });
+  endMode(); renderSetup(); persist(); dirty();
+  toast(stepPx(0) > 0 ? 'Direction set.' : 'Direction set. Set the scale or do a calibration walk so steps have a length.');
+}
+function northFinish() {
+  S.northAngle = bearing(tool.A, tool.B); S.compNorth = true;
+  S.off.compass = n360(S.northAngle + S.decl);
+  let msg = 'North arrow set for compass mode.';
+  if (Sens.compS != null && Sens.gyroS != null && S.off.gyro == null) { S.off.gyro = n360(Sens.compS + S.off.compass - Sens.gyroS); msg += ' The gyroscope was aligned from the compass here.'; }
+  else if (Sens.compS == null) msg += ' No compass reading yet; allow motion access.';
+  endMode(); renderSetup(); persist(); dirty(); toast(msg, { ms: 6000 });
+}
+async function scaleFinish() {
+  const A = tool.A, B = tool.B, dpx = hyp(B.x - A.x, B.y - A.y);
+  if (dpx < 4) { toast('Those points are too close together.'); setMode('scaleA'); return; }
+  for (;;) {
+    const v = await ask({ title: 'Real distance between the points', text: S.unit === 'm' ? 'For example 9.1 or 9.1 m' : `For example 30' or 30'-6" or 9.1 m`, placeholder: S.unit === 'm' ? '9.1' : `30'-0"`, ok: 'Set scale' });
+    if (v === null) { endMode(); return; }
+    const m = parseLen(v, S.unit);
+    if (m > 0) {
+      setScale(dpx / m); endMode(); renderSetup(); scheduleUI(); persist(); dirty();
+      toast(`Scale set. The sheet is about ${fmtLen(plan.w / S.pxPerM, 0)} wide.`); return;
+    }
+    toast('Could not read that distance. Try 30\'-6" or 9.3 m.');
+  }
+}
+function parseLen(str, unit) {
+  const s = String(str).trim().toLowerCase().replace(/[′’‘`]/g, "'").replace(/[″”“]/g, '"').replace(/''/g, '"').replace(/,/g, '.');
+  let m;
+  if ((m = s.match(/^(\d+(?:\.\d+)?)\s*(mm|cm|m|meters?|metres?)$/))) return +m[1] * ({ mm: 0.001, cm: 0.01 }[m[2]] || 1);
+  if ((m = s.match(/^(\d+(?:\.\d+)?)\s*("|in|inch|inches)$/))) return +m[1] * 0.0254;
+  if ((m = s.match(/^(\d+(?:\.\d+)?)\s*('|ft|feet|foot)\s*-?\s*(?:(\d+(?:\.\d+)?)\s*("|in|inch|inches)?)?$/))) return (+m[1] + (m[3] ? +m[3] / 12 : 0)) * FT;
+  if ((m = s.match(/^(\d+(?:\.\d+)?)$/))) return unit === 'm' ? +m[1] : +m[1] * FT;
+  return NaN;
+}
+
+/* ---------- gestures ---------- */
+const P = new Map(); let G = null;
+cv.addEventListener('pointerdown', e => {
+  toggleLvMenu(false);
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  P.set(e.pointerId, [e.clientX, e.clientY]);
+  if (P.size === 1) {
+    G = { k: 'wait', x0: e.clientX, y0: e.clientY, cx: V.cx, cy: V.cy };
+    if (mode && TAPMODES.has(mode)) G.timer = setTimeout(() => { if (G && G.k === 'wait') { G.k = 'aim'; G.ax = G.x0; G.ay = G.y0; showLoupe(G.ax, G.ay); } }, 230);
+  } else if (P.size === 2) { if (G) clearTimeout(G.timer); hideLoupe(); startPinch(); }
+});
+cv.addEventListener('pointermove', e => {
+  if (!P.has(e.pointerId)) return;
+  P.set(e.pointerId, [e.clientX, e.clientY]);
+  if (!G) return;
+  if (G.k === 'pinch') { if (P.size >= 2) movePinch(); return; }
+  if (G.k === 'wait' && hyp(e.clientX - G.x0, e.clientY - G.y0) > 9) { clearTimeout(G.timer); G.k = 'pan'; follow = false; updateUI(); }
+  if (G.k === 'pan') {
+    const dx = (e.clientX - G.x0) / V.s, dy = (e.clientY - G.y0) / V.s, c = Math.cos(V.rot), s = Math.sin(V.rot);
+    V.cx = G.cx - (c * dx + s * dy); V.cy = G.cy - (-s * dx + c * dy); dirty();
+  } else if (G.k === 'aim') { G.ax = e.clientX; G.ay = e.clientY; showLoupe(G.ax, G.ay); }
+});
+function endPtr(e) {
+  if (!P.has(e.pointerId)) return;
+  P.delete(e.pointerId);
+  if (!G) return;
+  if (G.k === 'pinch') {
+    if (P.size === 1) { const q = [...P.values()][0]; G = { k: 'pan', x0: q[0], y0: q[1], cx: V.cx, cy: V.cy }; }
+    else if (!P.size) G = null;
+    return;
+  }
+  if (P.size) return;
+  clearTimeout(G.timer);
+  if (e.type !== 'pointercancel') { if (G.k === 'wait') tapAt(G.x0, G.y0); else if (G.k === 'aim') tapAt(G.ax, G.ay); }
+  hideLoupe(); G = null;
+}
+cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
+function startPinch() {
+  const [a, b] = [...P.values()], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+  G = { k: 'pinch', d0: hyp(a[0] - b[0], a[1] - b[1]) || 1, s0: V.s, p: s2p(V, mx, my) };
+  follow = false; updateUI();
+}
+function movePinch() {
+  const [a, b] = [...P.values()], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+  V.s = clamp(G.s0 * (hyp(a[0] - b[0], a[1] - b[1]) || 1) / G.d0, fitScale() * 0.5, 8);
+  const q = s2p(V, mx, my); V.cx += G.p[0] - q[0]; V.cy += G.p[1] - q[1]; dirty();
+}
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const p0 = s2p(V, e.clientX, e.clientY);
+  V.s = clamp(V.s * Math.exp(-e.deltaY * 0.0015), fitScale() * 0.5, 8);
+  const p1 = s2p(V, e.clientX, e.clientY); V.cx += p0[0] - p1[0]; V.cy += p0[1] - p1[1]; follow = false; dirty();
+}, { passive: false });
+document.addEventListener('gesturestart', e => e.preventDefault());
+function tapAt(X, Y) {
+  if (!plan) return;
+  const [x, y] = s2p(V, X, Y);
+  if (mode && TAPMODES.has(mode)) {
+    if (x < -plan.w * 0.05 || y < -plan.h * 0.05 || x > plan.w * 1.05 || y > plan.h * 1.05) { toast('That is off the plan.'); return; }
+    placeTap({ x, y });
+    return;
+  }
+  let hit = null, best = 26;
+  for (const n of S.notes) {
+    if (n.lvl !== S.cur || n.x == null) continue;
+    const q = p2s(V, n.x, n.y), d = hyp(q[0] - X, q[1] - 22 - Y);
+    if (d < best) { best = d; hit = n; }
+  }
+  if (hit) openEditor(hit.id);
+}
+const lp = $('#loupe'), lctx = lp.getContext('2d');
+function showLoupe(X, Y) {
+  const size = 132, d = V.dpr;
+  if (lp.width !== size * d) { lp.width = size * d; lp.height = size * d; }
+  lp.hidden = false;
+  let lx = X - size / 2, ly = Y - size - 46; if (ly < V.top) ly = Y + 46;
+  lx = clamp(lx, 8, V.W - size - 8);
+  lp.style.transform = `translate(${lx}px,${ly}px)`;
+  const [px, py] = s2p(V, X, Y);
+  render(lctx, { cx: px, cy: py, s: V.s * 3, rot: V.rot, W: size, H: size, ox: size / 2, oy: size / 2, dpr: d, top: 0, bot: 0 }, false, scene());
+  lctx.setTransform(d, 0, 0, d, 0, 0); lctx.strokeStyle = '#ff7a1a'; lctx.lineWidth = 2; lctx.beginPath();
+  lctx.moveTo(size / 2 - 16, size / 2); lctx.lineTo(size / 2 + 16, size / 2); lctx.moveTo(size / 2, size / 2 - 16); lctx.lineTo(size / 2, size / 2 + 16); lctx.stroke();
+}
+const hideLoupe = () => { lp.hidden = true; };
+
+/* ---------- tracking ---------- */
+function readiness() {
+  const r = { plan: !!plan, dir: S.off[S.src] != null && stepPx(0) > 0, pos: !!S.pos && !S.demo, scale: S.pxPerM > 0 };
+  r.all = r.plan && r.dir && r.pos; return r;
+}
+function toggleTracking() {
+  if (tracking) {
+    tracking = false; S.wasTracking = false; keepAwake(Rec.on);
+    updateUI(); renderSetup(); renderStrip(); persist(); toast('Paused. Your position is kept.'); return;
+  }
+  const sp = ensureSensors(), r = readiness();
+  if (mode) endMode();
+  if (!r.all) {
+    closeSheet();
+    if (!r.plan) { toast('No plan is loaded. Open Setup.'); return; }
+    if (!r.dir) { toast('First a calibration walk: it sets direction and stride.', { ms: 5000 }); sp.then(ok => { if (ok) setMode('calA'); }); return; }
+    setMode('fix'); return;
+  }
+  sp.then(ok => {
+    if (!ok) return;
+    tracking = true; S.wasTracking = true; follow = true; workZoom(); resetHeadingAcc(); keepAwake(true); closeSheet();
+    if (!S.lastFix) S.lastFix = { x: S.pos.x, y: S.pos.y, est: [0, 0], path: 0, n: 0 };
+    updateUI(); renderSetup(); renderStrip(); persist();
+    toast('Tracking. Tap Fix whenever you stand on a spot you can find on the plan.');
+  });
+}
+
+/* ---------- levels ---------- */
+async function levelImage(l) {
+  if (l.sample) return buildSample(l.sample).c;
+  const rec = await IDB.get('plan:' + l.id);
+  if (!rec || !rec.buf) return null;
+  return fileImage(new Blob([rec.buf], { type: rec.type || 'image/jpeg' }), Infinity, Infinity);
+}
+function mapAxis(val, A, B) {
+  const pairs = [];
+  for (const a of A || []) { const b = (B || []).find(q => q.label.toUpperCase() === a.label.toUpperCase()); if (b) pairs.push([a.p, b.p]); }
+  if (pairs.length < 2) return null;
+  pairs.sort((x, y) => x[0] - y[0]);
+  let i = 0; while (i < pairs.length - 2 && val > pairs[i + 1][0]) i++;
+  const [a0, b0] = pairs[i], [a1, b1] = pairs[i + 1];
+  return a1 === a0 ? null : b0 + (val - a0) * (b1 - b0) / (a1 - a0);
+}
+/* the same spot on another level: matched through grid lines the two levels share */
+function mapByGrid(p, from, to) {
+  if (!from.grid || !to.grid) return null;
+  const x = mapAxis(p.x, from.grid.v, to.grid.v), y = mapAxis(p.y, from.grid.h, to.grid.h);
+  return x == null || y == null ? null : { x, y };
+}
+let switching = false;
+async function switchLevel(id, o = {}) {
+  const to = S.levels.find(l => l.id === id);
+  if (!to || switching || (id === S.cur && plan)) return false;
+  if (Rec.on || Rec.starting) { toast('Stop the recording first.'); return false; }
+  if (mode) endMode();
+  switching = true;
+  try {
+    if (S.demo) clearDemo();
+    const from = curLevel(); syncLevel();
+    const img = o.img || await levelImage(to);
+    if (!img) { toast(`The drawing for ${to.name} is missing on this phone. Load the plan pack again in Setup.`, { ms: 7000 }); return false; }
+    const same = !!from && from.w === to.w && from.h === to.h;
+    let carried = null;
+    if (from && from !== to && S.pos) carried = mapByGrid(S.pos, from, to) || (same ? { x: S.pos.x, y: S.pos.y } : null);
+    const sm = S.strideP > 0 && S.pxPerM > 0 ? S.strideP / S.pxPerM : null;
+    const oldImg = plan && plan.img;
+    plan = { img, w: img.width, h: img.height };
+    if (oldImg && oldImg !== img && oldImg.getContext) { oldImg.width = 0; oldImg.height = 0; }
+    S.cur = id; loadLevelFields(to);
+    if (sm != null) { S.strideM = sm; S.strideP = S.pxPerM > 0 ? sm * S.pxPerM : 0; }
+    else if (S.strideP > 0 && !same) S.strideP = 0;
+    S.pos = carried; S.lastFix = carried ? { x: carried.x, y: carried.y, est: [0, 0], path: 0, n: 0 } : null;
+    if (!carried) S.lastBearing = null; else S.trail.push([{ x: carried.x, y: carried.y }]);
+    undoSnap = null; resetHeadingAcc(); follow = !!(carried && tracking);
+    fitView(); if (follow) { workZoom(); centerOn(carried); }
+    updateUI(); renderSetup(); scheduleUI(); persist();
+    if (!o.quiet && (carried || tracking)) { fixCtx = { keep: !!carried, name: to.name }; setMode('fix'); }
+    else renderStrip();
+    return true;
+  } catch (e) { toast('Could not open that level: ' + ((e && e.message) || e)); return false; }
+  finally { switching = false; }
+}
+function toggleLvMenu(show) {
+  const m = $('#lvMenu'), open = show != null ? show : m.hidden;
+  if (!open) { m.hidden = true; return; }
+  m.textContent = '';
+  for (const l of S.levels) {
+    const cnt = S.notes.filter(n => n.lvl === l.id && !n.demo).length;
+    const b = btn('lvi' + (l.id === S.cur ? ' on' : ''), null, () => { m.hidden = true; switchLevel(l.id); });
+    const t = el('div', 'tx'); t.append(el('b', '', l.name)); if (l.sub) t.append(el('small', '', l.sub));
+    b.append(el('i'), t, el('span', '', cnt ? plural(cnt, 'note') : ''));
+    m.append(b);
+  }
+  if (S.setId === 'sample') m.append(el('p', '', 'A sample garage. Your own plans load in Setup.'));
+  m.style.top = (V.top + 14) + 'px'; m.hidden = false;
+}
+
+/* ---------- notes ---------- */
+const TAGS = ['Delamination', 'Spall', 'Crack', 'Exposed rebar', 'Leak / efflorescence', 'Joint sealant', 'Ponding', 'Other'];
+const MAXREC = 5 * 60000;
+let activeId = null, cardT = 0, editId = null, photoCtx = null, mvNote = null, textT = 0;
+const noteById = id => S.notes.find(n => n.id === id) || null;
+const noteBytes = n => n.audio.reduce((s, a) => s + a.bytes, 0) + n.photos.reduce((s, p) => s + p.bytes, 0);
+const nextK = arr => arr.reduce((m, a) => Math.max(m, a.k), 0) + 1;
+const realNotes = () => S.notes.filter(n => !n.demo);
+function hotNote() { return editId || (Date.now() < cardT ? activeId : null); }
+/* where the phone thinks it is right now; a note keeps this snapshot */
+function posSnap() {
+  const l = curLevel(), p = S.pos && !S.demo ? S.pos : null, b = liveBearing(), dm = driftM();
+  return {
+    lvl: S.cur, lvn: l ? l.name : '', x: p ? r1(p.x) : null, y: p ? r1(p.y) : null,
+    ref: p ? ((gridRef(p) || {}).short || '') : '', det: p ? gridDetail(p) : '',
+    hdg: p && b != null ? Math.round(b) : null, drift: p && dm != null ? r1(dm) : null, trk: tracking
+  };
+}
+function newNote(sn) {
+  S.notes = S.notes.filter(n => !n.demo);
+  const p = ensurePart(), now = Date.now();
+  const n = {
+    id: uid(), n: ++S.seq, pid: p.id, t: now, m: now, lvl: sn.lvl, lvn: sn.lvn, x: sn.x, y: sn.y, ref: sn.ref, det: sn.det, hdg: sn.hdg, drift: sn.drift,
+    placed: sn.x == null ? 'none' : sn.trk ? 'tracked' : 'last', tag: '', qty: null, unit: 'SF', text: '', audio: [], photos: []
+  };
+  S.notes.push(n); persistNow(); return n;
+}
+async function saveNote(n) {
+  n.m = Date.now();
+  let ok = true;
+  try { await IDB.put('n:' + n.id, n); }
+  catch (e) { ok = false; toast('This note could not be stored on the phone. Save a copy now and free up storage.', { ms: 9000 }); }
+  notesChanged(); return ok;
+}
+function notesChanged() { dirty(); updateBadges(); renderStrip(); if (sheetId === 'nsheet') renderNotes(); persist(); }
+async function deleteNote(n) {
+  S.notes = S.notes.filter(q => q !== n);
+  if (activeId === n.id) activeId = null;
+  try {
+    await IDB.del('n:' + n.id);
+    for (const a of n.audio) await IDB.del(`a:${n.id}:${a.k}`);
+    for (const p of n.photos) await IDB.del(`p:${n.id}:${p.k}`);
+  } catch (e) { /* already gone */ }
+  notesChanged();
+}
+function noteWhere(n) {
+  const l = S.levels.find(q => q.id === n.lvl), ln = l ? l.name : (n.lvn || 'Plan');
+  return n.x == null ? `${ln} · not on the plan` : `${ln}${n.ref ? ' · ' + n.ref : ''}`;
+}
+function noteBits(n) {
+  const b = [];
+  if (n.audio.length) b.push(`${fmtDur(n.audio.reduce((s, a) => s + a.ms, 0))} voice`);
+  if (n.photos.length) b.push(plural(n.photos.length, 'photo'));
+  if (n.tag || n.qty != null) b.push([n.tag, n.qty != null ? `${n.qty} ${n.unit}` : ''].filter(Boolean).join(' '));
+  return b.join(' · ');
+}
+async function moveNoteTo(n, p) {
+  const l = curLevel();
+  Object.assign(n, { lvl: S.cur, lvn: l ? l.name : '', x: r1(p.x), y: r1(p.y), ref: (gridRef(p) || {}).short || '', det: gridDetail(p), placed: 'tap', drift: null });
+  await saveNote(n); showCard(n.id);
+  toast(`Note ${n.n} moved${n.ref ? ' to ' + n.ref : ''}.`);
+}
+function showCard(id) {
+  activeId = id; cardT = Date.now() + 15000;
+  clearTimeout(showCard.t); showCard.t = setTimeout(() => { renderStrip(); dirty(); }, 15100);
+  if (editId === id) renderEditor();
+  renderStrip(); dirty();
+}
+
+/* ---------- voice recorder ---------- */
+const Rec = { on: false, starting: false, cancel: false, fin: false, discard: false, mr: null, stream: null, chunks: [], bytes: 0, t0: 0, ms: 0, snap: null, attach: null, ac: null, an: null, buf: null, lvl: 0, mime: '', timer: 0 };
+function recMime() {
+  for (const t of ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus']) {
+    try { if (MediaRecorder.isTypeSupported(t)) return t; } catch (e) { /* try the next */ }
+  }
+  return '';
+}
+function micError(e) {
+  const n = e && e.name;
+  if (n === 'NotAllowedError' || n === 'SecurityError') return 'Microphone access was blocked. In Safari tap the “aA” or page-menu button in the address bar, then Website Settings → Microphone → Allow, and try again.';
+  if (n === 'NotFoundError') return 'No microphone was found.';
+  return 'The microphone could not start: ' + ((e && e.message) || n || 'unknown error');
+}
+async function recStart(attachId) {
+  if (Rec.on || Rec.starting) { recStop(); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+    toast(window.isSecureContext ? 'This browser cannot record audio. Use Safari. You can still type the note.' : 'Recording needs an https address. You can still type the note.', { ms: 7000 });
+    if (!attachId) { const n = newNote(posSnap()); await saveNote(n); openEditor(n.id); }
+    return;
+  }
+  Object.assign(Rec, { starting: true, cancel: false, fin: false, discard: false, snap: posSnap(), attach: attachId || null, chunks: [], bytes: 0, lvl: 0 });
+  recUI();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); }
+  catch (e1) {
+    try {
+      if (e1 && (e1.name === 'NotAllowedError' || e1.name === 'SecurityError' || e1.name === 'NotFoundError')) throw e1;
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e) { Rec.starting = false; recUI(); toast(micError(e), { ms: 9000 }); return; }
+  }
+  if (Rec.cancel) { stream.getTracks().forEach(t => t.stop()); Rec.starting = false; recUI(); return; }
+  let mr; const mime = recMime();
+  try { mr = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 48000 } : { audioBitsPerSecond: 48000 }); }
+  catch (e) {
+    try { mr = new MediaRecorder(stream); }
+    catch (e2) { stream.getTracks().forEach(t => t.stop()); Rec.starting = false; recUI(); toast('The recorder could not start on this browser.'); return; }
+  }
+  Rec.stream = stream; Rec.mr = mr; Rec.mime = mr.mimeType || mime || 'audio/mp4';
+  mr.ondataavailable = e => { if (e.data && e.data.size) { Rec.chunks.push(e.data); Rec.bytes += e.data.size; } };
+  mr.onerror = () => { toast('The recorder reported an error; saving what was captured.'); recStop(); };
+  mr.onstop = () => recFinish();
+  const tr = stream.getAudioTracks()[0];
+  if (tr) tr.addEventListener('ended', () => { if (Rec.on) recStop(); });
+  try { mr.start(1000); } catch (e) { stream.getTracks().forEach(t => t.stop()); Rec.starting = false; recUI(); toast('The recorder could not start.'); return; }
+  Rec.on = true; Rec.starting = false; Rec.t0 = performance.now();
+  try { // input level meter; recording does not depend on it
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      const ac = new AC(), an = ac.createAnalyser(); an.fftSize = 512;
+      ac.createMediaStreamSource(stream).connect(an);
+      if (ac.state === 'suspended') ac.resume().catch(() => {});
+      Rec.ac = ac; Rec.an = an; Rec.buf = new Uint8Array(an.fftSize);
+    }
+  } catch (e) { Rec.ac = null; Rec.an = null; }
+  keepAwake(true);
+  clearInterval(Rec.timer); Rec.timer = setInterval(recTick, 100);
+  recUI();
+}
+function recTick() {
+  if (!Rec.on) return;
+  if (Rec.an) {
+    Rec.an.getByteTimeDomainData(Rec.buf);
+    let m = 0; for (let i = 0; i < Rec.buf.length; i++) { const d = Math.abs(Rec.buf[i] - 128); if (d > m) m = d; }
+    Rec.lvl = Math.max(m / 128, Rec.lvl * 0.75);
+  }
+  if (performance.now() - Rec.t0 > MAXREC) { toast('Five minutes reached; the recording was saved. Start another to continue.', { ms: 6000 }); recStop(); return; }
+  recUI(true);
+}
+function recStop(discard) {
+  if (Rec.starting && !Rec.on) { Rec.cancel = true; return; }
+  if (!Rec.on) return;
+  Rec.on = false; Rec.discard = !!discard; Rec.ms = performance.now() - Rec.t0;
+  clearInterval(Rec.timer);
+  try { if (Rec.mr && Rec.mr.state !== 'inactive') Rec.mr.stop(); else recFinish(); } catch (e) { recFinish(); }
+  recUI();
+}
+async function recFinish() {
+  if (Rec.fin) return; Rec.fin = true;
+  if (Rec.stream) Rec.stream.getTracks().forEach(t => t.stop());
+  if (Rec.ac) { try { Rec.ac.close(); } catch (e) { /* ignore */ } }
+  const chunks = Rec.chunks, ms = Rec.ms, mime = (Rec.mime || 'audio/mp4').split(';')[0], sn = Rec.snap, attach = Rec.attach, discard = Rec.discard;
+  Object.assign(Rec, { mr: null, stream: null, ac: null, an: null, chunks: [] });
+  if (!tracking) keepAwake(false);
+  try {
+    if (discard) { toast('Recording discarded.'); return; }
+    if (!chunks.length || ms < 600) { toast('Too short, nothing saved. Tap the microphone, talk, then tap it again.', { ms: 5000 }); return; }
+    const buf = await new Blob(chunks, { type: mime }).arrayBuffer();
+    let n = attach ? noteById(attach) : null;
+    if (!n) n = newNote(sn);
+    const k = nextK(n.audio);
+    await IDB.put(`a:${n.id}:${k}`, { buf, type: mime });
+    n.audio.push({ k, type: mime, ms: Math.round(ms), bytes: buf.byteLength });
+    await saveNote(n);
+    showCard(n.id);
+  } catch (e) { toast('The recording could not be saved: ' + ((e && e.message) || e), { ms: 9000 }); }
+  finally { recUI(); }
+}
+function recUI(tick) {
+  const live = Rec.on || Rec.starting, ms = Rec.on ? performance.now() - Rec.t0 : 0;
+  if (!tick) {
+    const mb = $('#micBtn');
+    mb.classList.toggle('rec', Rec.on); mb.classList.toggle('wait', Rec.starting);
+    mb.setAttribute('aria-label', live ? 'Stop recording' : 'Record a voice note');
+    $('#eRec').classList.toggle('recording', live);
+    renderStrip();
+  }
+  const t = $('#recT'); if (t) t.textContent = fmtDur(ms, true);
+  const m = $('#recM'); if (m) m.style.width = Math.round(clamp(Rec.lvl * 1.6, 0.02, 1) * 100) + '%';
+  $('#eRec').textContent = Rec.on ? `Stop · ${fmtDur(ms, true)}` : Rec.starting ? 'Starting…' : 'Record voice';
+}
+
+/* ---------- photos ---------- */
+function pickPhoto(attachId, fromLib) { photoCtx = { attach: attachId || null, snap: posSnap() }; $(fromLib ? '#lib' : '#cam').click(); }
+function thumbOf(c) {
+  const k = 168 / Math.max(c.width, c.height), t = document.createElement('canvas');
+  t.width = Math.max(1, Math.round(c.width * k)); t.height = Math.max(1, Math.round(c.height * k));
+  t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
+  const u = t.toDataURL('image/jpeg', 0.6); t.width = t.height = 0; return u;
+}
+async function onPhotos(files) {
+  const pc = photoCtx || { attach: null, snap: posSnap() }; photoCtx = null;
+  if (!files.length) return;
+  toast(files.length > 1 ? `Saving ${files.length} photos…` : 'Saving the photo…', { ms: 20000 });
+  let n = pc.attach ? noteById(pc.attach) : null, added = 0;
+  const fresh = !n;
+  if (!n) n = newNote(pc.snap);
+  for (const f of files) {
+    try {
+      const c = await fileImage(f, S.photoMax, 16e6);
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
+      const buf = await blob.arrayBuffer(), k = nextK(n.photos);
+      await IDB.put(`p:${n.id}:${k}`, { buf, type: 'image/jpeg' });
+      n.photos.push({ k, w: c.width, h: c.height, bytes: buf.byteLength, t: Date.now(), name: String(f.name || '').slice(0, 60), th: thumbOf(c) });
+      c.width = c.height = 0; added++;
+    } catch (e) { toast('A photo could not be saved: ' + ((e && e.message) || e), { ms: 7000 }); }
+  }
+  if (!added) { if (fresh) { S.notes = S.notes.filter(q => q !== n); S.seq = Math.max(0, S.seq - 1); notesChanged(); } return; }
+  await saveNote(n); $('#toast').hidden = true; showCard(n.id);
+}
+for (const id of ['#cam', '#lib']) $(id).addEventListener('change', e => { const fs = [...(e.target.files || [])]; e.target.value = ''; onPhotos(fs); });
+
+/* ---------- note editor ---------- */
+const clipUrls = new Map(), AU = new Audio(); let playKey = null;
+function syncPlay() { for (const b of document.querySelectorAll('#eClips [data-k]')) b.textContent = !AU.paused && !AU.ended && playKey === b.dataset.k ? 'Pause' : 'Play'; }
+for (const ev of ['playing', 'pause', 'ended']) AU.addEventListener(ev, syncPlay);
+function freeClips() { try { AU.pause(); } catch (e) { /* ignore */ } playKey = null; for (const u of clipUrls.values()) URL.revokeObjectURL(u); clipUrls.clear(); }
+function openEditor(id) {
+  const n = noteById(id); if (!n) return;
+  if (n.demo) { toast('That is a sample note. Tap the microphone to record your own.'); return; }
+  if (sheetId === 'esheet' && editId !== id) { flushEdit(); freeClips(); }
+  editId = id; activeId = id; cardT = 0; openSheet('esheet'); renderEditor(); dirty();
+}
+function renderEditor() {
+  const n = noteById(editId); if (!n) { closeSheet(); return; }
+  $('#eT').textContent = `Note ${n.n}`;
+  $('#eS').textContent = `${fmtClock(n.t)} · ${noteWhere(n)}`;
+  $('#eLoc').textContent = n.x == null ? 'This note is not on the plan yet. Tap Move on plan and touch the spot.'
+    : [n.det || 'On the plan', n.placed === 'tap' ? 'placed by hand' : n.placed === 'last' ? 'last known position, tracking was paused' : n.drift != null ? `tracked, within about ${fmtLen(n.drift, 0)}` : 'tracked'].join(' · ');
+  const ul = $('#eClips'); ul.textContent = '';
+  if (!n.audio.length) ul.append(el('li', 'clip none', 'No recording yet.'));
+  n.audio.forEach((a, i) => {
+    const li = el('li', 'clip'), k = `a:${n.id}:${a.k}`, pb = btn('btn sm', 'Play');
+    pb.dataset.k = k; pb.disabled = !clipUrls.has(k);
+    if (pb.disabled) IDB.get(k).then(rec => {
+      if (!rec || !rec.buf) { pb.textContent = 'Missing'; return; }
+      if (editId !== n.id) return;
+      if (!clipUrls.has(k)) clipUrls.set(k, URL.createObjectURL(new Blob([rec.buf], { type: rec.type || a.type })));
+      pb.disabled = false;
+    }).catch(() => { pb.textContent = 'Missing'; });
+    pb.onclick = () => {
+      if (playKey === k && !AU.paused) { AU.pause(); return; }
+      playKey = k; AU.src = clipUrls.get(k);
+      AU.play().catch(() => { toast('That recording could not be played on this device.'); syncPlay(); });
+    };
+    const rm = btn('btn sm danger', 'Delete', async () => {
+      if (!(await ask({ title: 'Delete this recording?', text: `Clip ${i + 1}, ${fmtDur(a.ms)}.`, ok: 'Delete', noInput: true }))) return;
+      n.audio = n.audio.filter(q => q !== a); try { await IDB.del(k); } catch (e) { /* ignore */ }
+      await saveNote(n); renderEditor();
+    });
+    li.append(pb, el('span', 'tx', `Clip ${i + 1} · ${fmtDur(a.ms)} · ${fmtSize(a.bytes)}`), rm); ul.append(li);
+  });
+  syncPlay();
+  const pg = $('#ePhotos'); pg.textContent = '';
+  for (const p of n.photos) { const b = btn('', null, () => openViewer(n, p)), im = el('img'); im.src = p.th || ''; im.alt = 'Photo'; b.append(im); pg.append(b); }
+  const tg = $('#eTags'); tg.textContent = '';
+  for (const t of TAGS) tg.append(btn('chip' + (n.tag === t ? ' on' : ''), t, () => { n.tag = n.tag === t ? '' : t; saveNote(n); renderEditor(); }));
+  if (document.activeElement !== $('#eQty')) $('#eQty').value = n.qty == null ? '' : n.qty;
+  segSet('#eUnit', n.unit);
+  if (document.activeElement !== $('#eText')) $('#eText').value = n.text || '';
+  recUI(true);
+}
+function readQty() { const v = parseFloat($('#eQty').value.replace(',', '.')); return isFinite(v) && v >= 0 ? v : null; }
+function flushEdit() {
+  clearTimeout(textT);
+  const n = noteById(editId); if (!n) return;
+  const q = readQty(), tx = $('#eText').value.slice(0, 4000);
+  if (q !== n.qty || tx !== (n.text || '')) { n.qty = q; n.text = tx; saveNote(n); }
+}
+$('#eQty').addEventListener('change', () => { const n = noteById(editId); if (!n) return; n.qty = readQty(); if (n.qty == null) $('#eQty').value = ''; saveNote(n); });
+for (const b of document.querySelectorAll('#eUnit button')) b.onclick = () => { const n = noteById(editId); if (!n) return; n.unit = b.dataset.v; segSet('#eUnit', n.unit); saveNote(n); };
+$('#eText').addEventListener('input', () => { const n = noteById(editId); if (!n) return; n.text = $('#eText').value.slice(0, 4000); clearTimeout(textT); textT = setTimeout(() => saveNote(n), 700); });
+let viewCtx = null;
+async function openViewer(n, p) {
+  try {
+    const rec = await IDB.get(`p:${n.id}:${p.k}`);
+    if (!rec || !rec.buf) { toast('That photo is missing on this phone.'); return; }
+    const blob = new Blob([rec.buf], { type: rec.type || 'image/jpeg' });
+    viewCtx = { n, p, url: URL.createObjectURL(blob), file: null };
+    try { viewCtx.file = new File([blob], `Note-${n.n}-photo-${p.k}.jpg`, { type: 'image/jpeg' }); } catch (e) { /* older browsers */ }
+    let can = false; try { can = !!(viewCtx.file && navigator.canShare && navigator.canShare({ files: [viewCtx.file] })); } catch (e) { can = false; }
+    $('#vShare').hidden = !can;
+    $('#vImg').src = viewCtx.url; $('#viewer').hidden = false;
+  } catch (e) { toast('That photo could not be opened.'); }
+}
+function closeViewer() { if (viewCtx) URL.revokeObjectURL(viewCtx.url); viewCtx = null; $('#viewer').hidden = true; $('#vImg').removeAttribute('src'); }
+function shareViewed() { if (viewCtx && viewCtx.file) navigator.share({ files: [viewCtx.file] }).catch(() => {}); }
+async function deleteViewed() {
+  if (!viewCtx) return;
+  const { n, p } = viewCtx;
+  if (!(await ask({ title: 'Delete this photo?', ok: 'Delete', noInput: true }))) return;
+  n.photos = n.photos.filter(q => q !== p); try { await IDB.del(`p:${n.id}:${p.k}`); } catch (e) { /* ignore */ }
+  closeViewer(); await saveNote(n); if (editId === n.id) renderEditor();
+}
+
+/* ---------- note list ---------- */
+function noteRow(n) {
+  const b = btn('nrow', null, () => gotoNote(n.id)), tx = el('div', 'tx');
+  tx.append(el('b', '', noteWhere(n)), el('span', '', [fmtClock(n.t), noteBits(n) || 'empty note'].join(' · ')));
+  if (n.text) tx.append(el('p', '', n.text));
+  b.append(el('i', 'nnum', n.n), tx);
+  if (n.photos.length && n.photos[0].th) { const im = el('img'); im.src = n.photos[0].th; im.alt = ''; b.append(im); }
+  const li = el('li'); li.append(b); return li;
+}
+function renderNotes() {
+  const p = ensurePart(), ns = partNotes(p.id), by = partBytes(p.id), un = unsaved(p.id);
+  $('#npT').textContent = `Part ${p.n} · ${plural(ns.length, 'note')} · ${fmtSize(by)}`;
+  const g = $('#npG'); g.style.width = Math.min(100, by / CAP * 100) + '%'; g.className = by > WARN ? 'hot' : '';
+  $('#npS').textContent = !ns.length ? 'Tap the microphone and talk. The note is pinned to the spot where you stand.'
+    : un ? `${plural(un, 'note')} not in a saved copy yet.${by > WARN ? ' This part is getting large: save it, then start a new part.' : ''}`
+      : `Everything is in the copy saved at ${fmtClock(p.saved)}.`;
+  $('#npNew').textContent = `Start part ${p.n + 1}`;
+  const ul = $('#nList'); ul.textContent = '';
+  if (!ns.length) ul.append(el('li', 'empty', 'No notes in this part yet.'));
+  for (const n of ns.slice().reverse()) ul.append(noteRow(n));
+  const old = S.parts.filter(q => q.id !== p.id && partNotes(q.id).length).sort((a, b) => b.n - a.n), ol = $('#nOld');
+  $('#nOldCard').hidden = !old.length; ol.textContent = '';
+  for (const q of old) {
+    const qs = partNotes(q.id), u = unsaved(q.id);
+    ol.append(el('li', 'empty', `Part ${q.n} · ${plural(qs.length, 'note')} · ${u ? plural(u, 'note') + ' not saved' : 'saved ' + fmtClock(q.saved)}`));
+    for (const n of qs.slice().reverse()) ol.append(noteRow(n));
+  }
+}
+async function gotoNote(id) {
+  const n = noteById(id); if (!n) return;
+  if (n.x != null && n.lvl !== S.cur && !tracking && S.levels.some(l => l.id === n.lvl)) await switchLevel(n.lvl, { quiet: true });
+  if (n.x != null && n.lvl === S.cur) { follow = false; updateUI(); centerOn(n, Math.max(V.s, fitScale() * 2)); }
+  openEditor(id);
+}
+
+/* ---------- parts ---------- */
+const CAP = 48 * MB, WARN = 36 * MB, HOUR = 3600000;
+function curPart() { return S.parts.find(p => p.id === S.part) || null; }
+function ensurePart() {
+  let p = curPart();
+  if (!p) { p = { id: uid(), n: S.parts.reduce((m, q) => Math.max(m, q.n), 0) + 1, t0: Date.now(), t1: null, saved: 0 }; S.parts.push(p); S.part = p.id; }
+  return p;
+}
+const partNotes = pid => S.notes.filter(n => n.pid === pid && !n.demo).sort((a, b) => a.n - b.n);
+const partBytes = pid => partNotes(pid).reduce((s, n) => s + noteBytes(n) + 2000, 0);
+function unsaved(pid) { const p = S.parts.find(q => q.id === pid); return p ? partNotes(pid).filter(n => n.m > (p.saved || 0)).length : 0; }
+function partAge(p) { const ns = partNotes(p.id); return ns.length ? Date.now() - ns[0].t : 0; }
+/* time to close this part: an hour of notes, or a file that is getting large */
+function remind() {
+  const p = curPart(); if (!p || Date.now() < (S.snooze || 0)) return null;
+  const by = partBytes(p.id), age = partAge(p);
+  return by > WARN || age > HOUR ? { p, by, age, un: unsaved(p.id) } : null;
+}
+async function newPart() {
+  const p = ensurePart(), ns = partNotes(p.id), un = unsaved(p.id);
+  if (!ns.length) { toast(`Part ${p.n} is still empty. A new part can start once this one has notes.`, { ms: 5000 }); return; }
+  if (un && !(await ask({ title: `Start part ${p.n + 1}?`, text: `${plural(un, 'note')} in part ${p.n} ${un === 1 ? 'is' : 'are'} not in a saved copy yet. They stay on this phone, and part ${p.n} can still be saved later.`, ok: `Start part ${p.n + 1}`, noInput: true }))) return;
+  p.t1 = Date.now(); S.part = null; S.snooze = 0;
+  const q = ensurePart(); persistNow();
+  if (sheetId === 'ssheet') { SV.pid = q.id; SV.files = null; SV.done = false; SV.err = ''; renderSave(); }
+  if (sheetId === 'nsheet') renderNotes();
+  updateBadges(); renderStrip();
+  toast(`Part ${q.n} started. The plan, your calibration and your position carry on.`, { ms: 5000 });
+}
+async function deletePart(q) {
+  const ns = partNotes(q.id), un = unsaved(q.id);
+  const text = `${plural(ns.length, 'note')} with ${ns.length === 1 ? 'its' : 'their'} recordings and photos will be removed from this phone. ${un ? `${plural(un, 'note')} ${un === 1 ? 'is' : 'are'} NOT in any saved copy.` : 'Copies already saved to Files are not touched.'}`;
+  if (!(await ask({ title: `Delete part ${q.n} from this phone?`, text, ok: 'Delete', noInput: true }))) return;
+  for (const n of ns) await deleteNote(n);
+  S.parts = S.parts.filter(x => x !== q); persistNow();
+  if (sheetId === 'ssheet') renderSave();
+  toast(`Part ${q.n} removed from this phone.`);
+}
+
+/* ---------- zip writer (stored, no compression: audio and photos are already compressed) ---------- */
+const CRCT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRCT[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+class Zip {
+  constructor() {
+    this.parts = []; this.cd = []; this.off = 0; this.n = 0; this.cdLen = 0;
+    const d = new Date();
+    this.time = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xFFFF;
+    this.date = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xFFFF;
+  }
+  add(name, data) {
+    const u8 = data instanceof Uint8Array ? data : new Uint8Array(data), nm = new TextEncoder().encode(name), crc = crc32(u8);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint16(10, this.time, true); h.setUint16(12, this.date, true);
+    h.setUint32(14, crc, true); h.setUint32(18, u8.length, true); h.setUint32(22, u8.length, true); h.setUint16(26, nm.length, true); h.setUint16(28, 0, true);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true); c.setUint16(12, this.time, true); c.setUint16(14, this.date, true);
+    c.setUint32(16, crc, true); c.setUint32(20, u8.length, true); c.setUint32(24, u8.length, true); c.setUint16(28, nm.length, true); c.setUint32(42, this.off, true);
+    this.parts.push(h.buffer, nm, u8); this.cd.push(c.buffer, nm);
+    this.off += 30 + nm.length + u8.length; this.cdLen += 46 + nm.length; this.n++;
+  }
+  blob() {
+    const e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, this.n, true); e.setUint16(10, this.n, true); e.setUint32(12, this.cdLen, true); e.setUint32(16, this.off, true);
+    return new Blob([...this.parts, ...this.cd, e.buffer], { type: 'application/zip' });
+  }
+}
+
+/* ---------- building a copy ---------- */
+const EXT = { 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/wav': 'wav' };
+const utf8 = s => new TextEncoder().encode(s);
+function isoLocal(t) {
+  const d = new Date(t), o = -d.getTimezoneOffset(), a = Math.abs(o);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${o >= 0 ? '+' : '-'}${pad(Math.floor(a / 60))}:${pad(a % 60)}`;
+}
+function levelMeta(l) {
+  return {
+    id: l.id, name: l.name, title: l.sub || '', widthPx: l.w, heightPx: l.h, pxPerFt: l.pxPerM ? +(l.pxPerM * FT).toFixed(4) : null, pxPerFtY: l.ppmY ? +(l.ppmY * FT).toFixed(4) : null, pxPerM: l.pxPerM ? +l.pxPerM.toFixed(4) : null,
+    source: l.src || null, grid: l.grid || null, trail: packTrail(l.trail || [], 2000), fixes: (l.fixes || []).map(q => ({ x: r1(q.x), y: r1(q.y) }))
+  };
+}
+function noteMeta(n, f) {
+  const l = S.levels.find(q => q.id === n.lvl);
+  return {
+    n: n.n, id: n.id, time: isoLocal(n.t), edited: isoLocal(n.m), level: l ? l.name : (n.lvn || ''), levelId: n.lvl,
+    x: n.x, y: n.y, xNorm: n.x != null && l ? +(n.x / l.w).toFixed(5) : null, yNorm: n.y != null && l ? +(n.y / l.h).toFixed(5) : null,
+    grid: n.ref || null, gridDetail: n.det || null, placed: n.placed, accuracyFt: n.drift != null ? +(n.drift / FT).toFixed(1) : null, facingDeg: n.hdg,
+    condition: n.tag || null, quantity: n.qty, unit: n.qty != null ? n.unit : null, text: n.text || '', audio: f.audio, photos: f.photos
+  };
+}
+async function renderMap(l, notes) {
+  const own = !(l.id === S.cur && plan), img = own ? await levelImage(l) : plan.img;
+  if (!img) return null;
+  const k = Math.min(1, 2400 / Math.max(l.w, l.h)), W = Math.round(l.w * k), H = Math.round(l.h * k);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  render(c.getContext('2d'), { cx: l.w / 2, cy: l.h / 2, s: k, rot: 0, W, H, ox: W / 2, oy: H / 2, dpr: 1, top: 0, bot: 0, labels: true }, false,
+    { img, w: l.w, h: l.h, grid: l.grid, trail: l.trail, fixes: l.fixes, notes, me: false, hot: null });
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+  c.width = c.height = 0; if (own && img.getContext) { img.width = 0; img.height = 0; }
+  return blob ? blob.arrayBuffer() : null;
+}
+function csvOf(ms) {
+  const q = v => v == null ? '' : /[",\r\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+  const rows = [['Note', 'Time', 'Level', 'Grid', 'Detail', 'Placed', 'Accuracy ft', 'Condition', 'Quantity', 'Unit', 'Text', 'Audio', 'Photos', 'x px', 'y px']];
+  for (const m of ms) rows.push([m.n, m.time, m.level, m.grid, m.gridDetail, m.placed, m.accuracyFt, m.condition, m.quantity, m.unit, m.text, m.audio.map(a => a.file).join(' '), m.photos.map(a => a.file).join(' '), m.x, m.y]);
+  return '﻿' + rows.map(r => r.map(q).join(',')).join('\r\n');
+}
+function reportOf(m) {
+  const e = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const when = t => e(String(t).replace('T', ' ').slice(0, 16));
+  const h = ['<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
+    `<title>${e(m.planSet)} part ${m.part} notes</title>`,
+    '<style>body{font:16px/1.5 -apple-system,"Segoe UI",Arial,sans-serif;margin:0 auto;max-width:860px;padding:24px 16px;color:#16181c;background:#fff}h1{font-size:26px;margin:0 0 4px}h2{font-size:20px;margin:28px 0 8px}section{border-top:1px solid #d5d9df;padding:14px 0}h3{font-size:18px;margin:0 0 2px}.m{color:#5a626d;font-size:14px;margin:0 0 6px}img.map{width:100%;border:1px solid #d5d9df}.ph{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.ph img{width:220px;max-width:100%;border-radius:6px}audio{display:block;width:100%;max-width:420px;margin-top:6px}p{margin:4px 0}</style></head><body>',
+    `<h1>${e(m.planSet)} · part ${m.part}</h1><p class="m">${m.notes.length} notes · saved ${when(m.saved)} · file ${e(m.file)}</p>`];
+  for (const mp of m.maps) h.push(`<h2>${e(mp.level)}</h2><img class="map" src="${e(mp.file)}" alt="Notes on ${e(mp.level)}">`);
+  h.push('<h2>Notes</h2>');
+  for (const n of m.notes) {
+    const how = n.x == null ? 'not placed on the plan' : n.placed === 'tap' ? 'placed by hand' : 'tracked' + (n.accuracyFt != null ? `, within about ${n.accuracyFt} ft` : '');
+    h.push(`<section><h3>Note ${n.n} · ${e(n.level)}${n.grid ? ' · ' + e(n.grid) : ''}</h3><p class="m">${when(n.time)}${n.gridDetail ? ' · ' + e(n.gridDetail) : ''} · ${how}</p>`);
+    if (n.condition || n.quantity != null) h.push(`<p><b>${e([n.condition, n.quantity != null ? `${n.quantity} ${n.unit}` : ''].filter(Boolean).join(' · '))}</b></p>`);
+    if (n.text) h.push(`<p>${e(n.text).replace(/\n/g, '<br>')}</p>`);
+    for (const a of n.audio) h.push(`<audio controls preload="none" src="${e(a.file)}"></audio>`);
+    if (n.photos.length) h.push('<div class="ph">' + n.photos.map(p => `<a href="${e(p.file)}"><img loading="lazy" src="${e(p.file)}" alt="Photo for note ${n.n}"></a>`).join('') + '</div>');
+    h.push('</section>');
+  }
+  h.push('</body></html>');
+  return h.join('\n');
+}
+async function buildZip(p, notes, i, k, prog) {
+  const z = new Zip(), now = Date.now(), metas = [], missing = [];
+  for (const n of notes) {
+    const f = { audio: [], photos: [] };
+    for (const a of n.audio) {
+      const name = `audio/N${pad(n.n, 3)}-${a.k}.${EXT[a.type] || 'm4a'}`, rec = await IDB.get(`a:${n.id}:${a.k}`).catch(() => null);
+      if (rec && rec.buf) { z.add(name, rec.buf); f.audio.push({ file: name, seconds: +(a.ms / 1000).toFixed(1), type: a.type }); } else missing.push(name);
+      prog(a.bytes);
+    }
+    for (const ph of n.photos) {
+      const name = `photos/N${pad(n.n, 3)}-${ph.k}.jpg`, rec = await IDB.get(`p:${n.id}:${ph.k}`).catch(() => null);
+      if (rec && rec.buf) { z.add(name, rec.buf); f.photos.push({ file: name, widthPx: ph.w, heightPx: ph.h, taken: isoLocal(ph.t), original: ph.name || null }); } else missing.push(name);
+      prog(ph.bytes);
+    }
+    metas.push(noteMeta(n, f));
+  }
+  const maps = [];
+  for (const l of S.levels) {
+    const on = notes.filter(n => n.lvl === l.id && n.x != null); if (!on.length) continue;
+    try { const buf = await renderMap(l, on); if (buf) { const name = `map-${slug(l.name)}.jpg`; z.add(name, buf); maps.push({ level: l.name, levelId: l.id, file: name }); } } catch (e) { /* the map is a convenience */ }
+  }
+  const sm = S.strideP > 0 && S.pxPerM > 0 ? S.strideP / S.pxPerM : S.strideM;
+  const meta = {
+    format: 'plantracker-copy', version: 2, app: `Plan tracker ${VERSION}`, saved: isoLocal(now), planSet: S.setName, planSetId: S.setId,
+    part: p.n, file: `${i} of ${k}`, partStarted: isoLocal(p.t0),
+    coordinates: 'x and y are pixels on the level plan image: origin at the top-left corner, x to the right, y down. widthPx and heightPx give the size of that image, pxPerFt its scale, and source the drawing file, page and pixels per PDF point it was made from. facingDeg is clockwise from the top of the sheet. placed is tracked (step tracking), last (last known position while paused), tap (placed by hand) or none.',
+    tracking: { strideFt: +(sm / FT).toFixed(2), headingSource: S.src, calibrated: S.calAt ? isoLocal(S.calAt) : null },
+    levels: S.levels.map(levelMeta), maps, missing, notes: metas
+  };
+  z.add('notes.json', utf8(JSON.stringify(meta, null, 1)));
+  z.add('notes.csv', utf8(csvOf(metas)));
+  z.add('report.html', utf8(reportOf(meta)));
+  const d = new Date(now), blob = z.blob();
+  const name = `PlanTracker_${slug(S.setName)}_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_part${p.n}${k > 1 ? `-${i}of${k}` : ''}_${pad(d.getHours())}${pad(d.getMinutes())}.zip`;
+  let file = null; try { file = new File([blob], name, { type: 'application/zip' }); } catch (e) { /* older browsers */ }
+  return { name, blob, file, notes: notes.length };
+}
+/* one zip per part; a part larger than CAP is split so every file stays easy to save and upload */
+async function buildCopies(pid, onProg) {
+  const p = S.parts.find(q => q.id === pid), notes = partNotes(pid);
+  syncLevel();
+  const chunks = []; let cur = [], sz = 0;
+  for (const n of notes) { const b = noteBytes(n) + 2000; if (cur.length && sz + b > CAP) { chunks.push(cur); cur = []; sz = 0; } cur.push(n); sz += b; }
+  if (cur.length) chunks.push(cur);
+  const total = notes.reduce((s, n) => s + noteBytes(n), 0) || 1; let done = 0;
+  const prog = b => { done += b; onProg(Math.min(99, Math.round(done / total * 100))); };
+  const out = [];
+  for (let i = 0; i < chunks.length; i++) out.push(await buildZip(p, chunks[i], i + 1, chunks.length, prog));
+  return out;
+}
+
+/* ---------- save sheet ---------- */
+const SV = { pid: null, files: null, at: 0, busy: false, err: '', prog: 0, done: false };
+function openSave(pid) {
+  if (Rec.on || Rec.starting) { toast('Stop the recording first.'); return; }
+  openSheet('ssheet');
+  SV.pid = pid || ensurePart().id; SV.files = null; SV.err = ''; SV.done = false;
+  renderSave(); prepareCopy();
+}
+async function prepareCopy() {
+  const pid = SV.pid;
+  if (SV.busy || !partNotes(pid).length) return;
+  SV.busy = true; SV.files = null; SV.err = ''; SV.done = false; SV.prog = 0; renderSave();
+  const at = Date.now();
+  try {
+    const files = await buildCopies(pid, f => { if (f !== SV.prog) { SV.prog = f; const b = $('#svFiles .busy'); if (b) b.textContent = `Putting the copy together… ${f}%`; } });
+    if (SV.pid === pid) { SV.files = files; SV.at = at; }
+  } catch (e) { SV.err = String((e && e.message) || e); }
+  SV.busy = false; renderSave();
+}
+function canShare() {
+  try { return !!(navigator.canShare && SV.files && SV.files.every(f => f.file) && navigator.canShare({ files: SV.files.map(f => f.file) })); } catch (e) { return false; }
+}
+function renderSave() {
+  const p = S.parts.find(q => q.id === SV.pid) || ensurePart(), ns = partNotes(p.id), by = partBytes(p.id), cp = ensurePart();
+  $('#svT').textContent = `Part ${p.n} · ${plural(ns.length, 'note')} · ${fmtSize(by)}`;
+  const P = $('#svP'), F = $('#svFiles'), go = $('#svGo'); F.textContent = ''; P.className = ''; go.hidden = true;
+  if (!ns.length) P.textContent = 'Nothing to save yet. Notes are stored on this phone as you make them; a copy puts them in your Files as well.';
+  else if (SV.busy) { P.textContent = 'Keep this page open.'; F.append(el('div', 'busy', `Putting the copy together… ${SV.prog}%`)); }
+  else if (SV.err) { P.textContent = 'The copy could not be made: ' + SV.err; P.className = 'warn'; go.hidden = false; go.textContent = 'Try again'; }
+  else if (SV.files) {
+    const share = canShare(), big = SV.files.some(f => f.blob.size > 100 * MB);
+    P.textContent = SV.done ? `Saved at ${fmtClock(Date.now())}. Carry on; nothing in your session changed.`
+      : share ? 'Ready. Tap the button, choose “Save to Files” and pick a folder.' : 'Ready. Tap Download; the file goes to your Downloads folder in Files.';
+    if (big) { P.textContent += ' One file is very large; start a new part sooner next time.'; P.className = 'warn'; }
+    for (const f of SV.files) {
+      const r = el('div', 'frow'), d = el('div');
+      d.append(el('b', '', f.name), el('span', '', `${plural(f.notes, 'note')} · ${fmtSize(f.blob.size)}`));
+      r.append(d); if (share) r.append(btn('btn sm', 'Download', () => download(f))); F.append(r);
+    }
+    go.hidden = false; go.textContent = SV.done ? 'Save again' : !share ? 'Download' : SV.files.length > 1 ? `Save ${SV.files.length} files to Files` : 'Save to Files';
+  }
+  $('#svNew').textContent = `Start part ${cp.n + 1}`;
+  const r = remind();
+  $('#svNewP').textContent = `A part is one file. Start a new one about every hour, or when a part passes ${fmtSize(WARN)}, so each file stays quick to save and to upload. The plan, your calibration and your position carry on.${r ? ` Part ${cp.n} is ready to close.` : ''}`;
+  const old = S.parts.filter(q => q.id !== S.part && partNotes(q.id).length).sort((a, b) => b.n - a.n), O = $('#svOld');
+  $('#svOldCard').hidden = !old.length; O.textContent = '';
+  for (const q of old) {
+    const u = unsaved(q.id), row = el('div', 'frow'), d = el('div');
+    d.append(el('b', '', `Part ${q.n} · ${plural(partNotes(q.id).length, 'note')} · ${fmtSize(partBytes(q.id))}`), el('span', '', u ? `${plural(u, 'note')} not in a saved copy` : `saved ${fmtClock(q.saved)}`));
+    row.append(d, btn('btn sm', 'Save', () => openSave(q.id)), btn('btn sm danger', 'Delete', () => deletePart(q))); O.append(row);
+  }
+}
+function copySaved() {
+  const p = S.parts.find(q => q.id === SV.pid); if (!p) return;
+  p.saved = Math.max(p.saved || 0, SV.at); SV.done = true; persistNow();
+  updateBadges(); renderStrip(); renderSave();
+  const u = unsaved(p.id);
+  toast(u ? `Copy saved. ${plural(u, 'note')} changed since it was made.` : `Part ${p.n} is saved. Upload the newest copy of each part to Claude when you are back.`, { ms: 6000 });
+}
+function download(f) {
+  const a = document.createElement('a'), url = URL.createObjectURL(f.blob);
+  a.href = url; a.download = f.name; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 180000);
+  f.dl = true; if (SV.files && SV.files.every(q => q.dl)) copySaved();
+}
+function shareCopies() {
+  if (SV.busy) return;
+  if (!SV.files) { prepareCopy(); return; }
+  if (!canShare()) { SV.files.forEach(f => { f.dl = false; }); download(SV.files[0]); if (SV.files.length > 1) toast('Tap Download on each file in the list.', { ms: 6000 }); renderSave(); return; }
+  navigator.share({ files: SV.files.map(f => f.file) }).then(copySaved, e => {
+    if (e && e.name === 'AbortError') toast('Not saved: the share sheet was closed.');
+    else toast('Sharing did not work here. Use Download on the file.', { ms: 6000 });
+  });
+}
+
+/* ---------- interface ---------- */
+function fmtLen(m, dec) {
+  if (m < 0.015) return S.unit === 'm' ? '0 m' : '0 ft';
+  if (S.unit === 'm') return `${m.toFixed(dec != null ? dec : (m < 10 ? 1 : 0))} m`;
+  const f = m / FT; return `${f.toFixed(dec != null ? dec : (f < 10 ? 1 : 0))} ft`;
+}
+function strideM() { return S.strideP > 0 ? (S.pxPerM > 0 ? S.strideP / S.pxPerM : null) : S.strideM; }
+function fmtStride() { const m = strideM(); return m == null ? `${S.strideP.toFixed(1)} px on the plan` : fmtLen(m, 2); }
+function updateReadouts() {
+  if (S.grid) { $('#rGridL').textContent = 'Grid'; const r = S.pos && gridRef(S.pos); $('#rGrid').textContent = r && r.short ? r.short : '—'; }
+  else { $('#rGridL').textContent = 'Facing'; const b = liveBearing(), bb = b != null ? b : (S.pos ? S.lastBearing : null); $('#rGrid').textContent = bb == null ? '—' : `${Math.round(bb)}°`; }
+  const F = S.lastFix;
+  $('#rFix').textContent = !F ? '—' : S.pxPerM ? fmtLen(F.path / S.pxPerM) : `${F.n} steps`;
+  const dm = driftM(); $('#rDrift').textContent = dm == null ? '—' : '±' + fmtLen(dm, 0);
+  $('#rSteps').textContent = String(S.steps);
+  if (sheetId === 'setup') {
+    $('#scSteps').textContent = String(S.steps);
+    const parts = [];
+    if (Sens.gyroS != null) parts.push(`gyro ${Math.round(Sens.gyroS)}°`);
+    if (Sens.compS != null) parts.push(`compass ${Math.round(Sens.compS)}°${Sens.compAcc > 0 ? ' ±' + Math.round(Sens.compAcc) + '°' : ''}`);
+    $('#scHead').textContent = parts.length ? parts.join(' · ') : (Sens.on ? 'Waiting for sensor data' : 'Sensors start when you calibrate or start');
+  }
+}
+function updateBadges() {
+  const p = curPart(), cnt = realNotes().length, un = p ? unsaved(p.id) : 0;
+  const nb = $('#nBadge'), sb = $('#sBadge');
+  nb.hidden = !cnt; nb.textContent = cnt; sb.hidden = !un; sb.textContent = un;
+}
+function updateUI() {
+  const pill = $('#pill'), l = curLevel();
+  pill.className = 'pill' + (tracking ? ' on' : S.demo ? ' demo' : '');
+  pill.querySelector('span').textContent = tracking ? 'Tracking' : mode === 'calWalk' ? 'Calibrating' : S.demo ? 'Sample' : readiness().all ? 'Paused' : 'Not tracking';
+  $('#lvName').textContent = l ? l.name : 'No plan';
+  $('#setName').textContent = (l && l.sub) || S.setName || 'Plan tracker';
+  $('#mbFollow').classList.toggle('on', follow);
+  $('#mbHead').classList.toggle('on', S.headingUp);
+  $('#mbGrid').hidden = !S.grid; $('#mbGrid').classList.toggle('on', !!(S.grid && S.showGrid));
+  updateBadges();
+}
+function setCk(id, ok, txt, optional) {
+  const li = $('#' + id); li.classList.toggle('ok', !!ok); li.classList.toggle('need', !ok && !optional);
+  li.querySelector('span').textContent = txt;
+}
+function segSet(sel, v) { for (const b of document.querySelectorAll(sel + ' button')) b.classList.toggle('on', b.dataset.v === String(v)); }
+function renderSetup() {
+  const r = readiness(), l = curLevel();
+  setCk('kPlan', r.plan, l ? `${S.setName} · ${l.name}${S.levels.length > 1 ? ' · ' + plural(S.levels.length, S.setId === 'sample' ? 'level' : 'sheet') : ''}` : 'No plans loaded');
+  setCk('kDir', r.dir, S.off[S.src] == null ? 'Not set. A calibration walk sets direction and stride together.'
+    : stepPx(0) <= 0 ? 'Direction is set, but steps have no length yet: set the scale or calibrate.'
+      : S.strideP ? `Calibrated · stride ${fmtStride()}` : `Direction set · stride ${fmtStride()} (not measured)`);
+  const gr = S.pos && gridRef(S.pos);
+  setCk('kPos', r.pos, S.demo ? 'Sample position. Place yourself on the plan.' : S.pos ? `Placed${gr && gr.short ? ' at ' + gr.short : ''}` : 'Tap Place me, then tap the plan.');
+  const py = (l && l.ppmY) || S.pxPerM;
+  setCk('kScale', r.scale, S.pxPerM && plan ? `This plan covers about ${fmtLen(plan.w / S.pxPerM, 0)} × ${fmtLen(plan.h / py, 0)}` : 'Optional after calibrating; needed for distances.', true);
+  $('#ckStart').textContent = tracking ? 'Pause tracking' : 'Start tracking';
+  const src = S.src === 'gyro' ? 'gyroscope' : 'compass';
+  $('#dirInfo').textContent = S.off[S.src] == null ? `Not set for the ${src} yet.` : `Set for the ${src}. Stride ${fmtStride()}${S.calAt ? ', measured ' + new Date(S.calAt).toLocaleDateString() : ''}. Learning from fixes is ${S.learn ? 'on' : 'off'}.`;
+  segSet('#segSrc', S.src); segSet('#segUnit', S.unit); segSet('#segPhoto', S.photoMax);
+  $('#fDecl').hidden = S.src !== 'compass';
+  if (document.activeElement !== $('#decl')) $('#decl').value = S.decl;
+  $('#srcHint').textContent = S.src === 'gyro'
+    ? 'The gyroscope ignores the steel and rebar that throw a compass off in garages. It drifts slowly, so tap Fix every few minutes.'
+    : 'The compass knows north but steel, rebar and cars bend it by 10 to 30°. Use it outdoors or with the north arrow.';
+  $('#sens').value = S.sens; $('#sensV').textContent = S.sens.toFixed(2) + ' m/s²';
+  if (document.activeElement !== $('#stride')) { const m = strideM(); $('#stride').value = m == null ? '' : (S.unit === 'm' ? m : m / FT).toFixed(2); $('#stride').placeholder = m == null ? 'calibrated' : ''; }
+  $('#strideU').textContent = S.unit;
+  $('#tAdapt').checked = S.adaptive; $('#tLearn').checked = S.learn;
+  $('#scaleInfo').textContent = S.pxPerM && plan ? `1 ft on site is ${(S.pxPerM * FT).toFixed(2)} px on this plan, which covers about ${fmtLen(plan.w / S.pxPerM, 0)} × ${fmtLen(plan.h / py, 0)}.` : 'Not set. Tap two points a known distance apart, or let Claude read the grid dimensions.';
+  $('#key').placeholder = key ? `Saved, ends …${key.slice(-4)}` : 'sk-ant-…';
+  $('#model').value = S.model;
+  const used = realNotes().reduce((s, n) => s + noteBytes(n), 0), st = $('#stor');
+  st.textContent = `${plural(realNotes().length, 'note')} on this phone, ${fmtSize(used)}.`;
+  if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { if (e && e.quota && sheetId === 'setup') st.textContent = `${plural(realNotes().length, 'note')} on this phone, ${fmtSize(used)}. The browser allows about ${fmtSize(e.quota)} here.`; }).catch(() => {});
+  $('#ver').textContent = `Plan tracker ${VERSION}. ${navigator.serviceWorker && navigator.serviceWorker.controller ? 'Stored for offline use: the page opens without signal.' : 'Not stored for offline use: keep this tab open while you are out of signal.'}`;
+  renderLevels(); renderClaude();
+}
+function renderLevels() {
+  const L = $('#lvList'); L.textContent = '';
+  $('#planInfo').textContent = S.setId === 'sample' ? 'A made-up sample garage with three levels.' : `${S.setName} · ${plural(S.levels.length, 'level')}. Switch levels with the button at the top left of the plan.`;
+  if (S.setId === 'sample') return;
+  for (const l of S.levels) {
+    const r = el('div', 'lvrow');
+    r.append(el('b', '', l.name), btn('btn sm', 'Rename', () => renameLevel(l)), btn('btn sm danger', 'Remove', () => removeLevel(l)));
+    L.append(r);
+  }
+}
+/* the strip above the readouts: recording, the note just saved, a reminder to save, or the next step */
+function guide() {
+  if (tracking || mode || !plan) return null;
+  const r = readiness();
+  if (S.demo) return { t: 'Sample garage', s: 'Try a voice note here, then load your own plans.', b: 'Load plans', a: 'pack' };
+  if (!r.dir) return { t: 'Step 1 of 2 · Calibration walk', s: 'Walk 50 ft between two spots you can find on the plan.', b: 'Begin', a: 'cal' };
+  if (!r.pos) return { t: 'Step 2 of 2 · Place yourself', s: 'Tap the spot you are standing on.', b: 'Place me', a: 'fix' };
+  return S.wasTracking ? { t: 'Tracking is paused', s: 'Your position is kept. Tap Fix after resuming.', b: 'Resume', a: 'start' } : { t: 'Ready to track', s: 'Hold the phone in front of you, top pointing ahead.', b: 'Start', a: 'start' };
+}
+const ICON = {
+  mic: '<rect x="9" y="2.8" width="6" height="11.4" rx="3"/><path d="M5.4 11.2a6.6 6.6 0 0 0 13.2 0M12 17.8v3.4"/>',
+  cam: '<path d="M3.5 8h3.6l1.6-2.5h6.6L16.9 8h3.6v11h-17z"/><circle cx="12" cy="13.2" r="3.4"/>'
+};
+function iconBtn(icon, label, fn) {
+  const b = btn('', null, fn);
+  b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[icon]}</svg>`;
+  b.setAttribute('aria-label', label); return b;
+}
+function renderStrip() {
+  const st = $('#strip'); st.textContent = ''; let cls = '';
+  const card = activeId && Date.now() < cardT ? noteById(activeId) : null;
+  if (Rec.on || Rec.starting) {
+    cls = 'rec';
+    const sn = Rec.snap || {}, tgt = Rec.attach ? noteById(Rec.attach) : null;
+    const where = tgt ? `Adding to note ${tgt.n}` : sn.x == null ? 'Not placed on the plan' : sn.ref || 'On the plan';
+    const t = el('div', 't'), m = el('div', 'meter'), bar = el('i'); bar.id = 'recM'; m.append(bar);
+    t.append(el('span', '', Rec.starting ? 'Starting the microphone…' : `Recording · ${where}`), m);
+    const tm = el('b', '', '0:00'); tm.id = 'recT';
+    st.append(el('i', 'dot'), tm, t, btn('', 'Discard', () => recStop(true)));
+  } else if (card) {
+    cls = 'card';
+    const t = el('div', 't');
+    t.append(el('b', '', `Note ${card.n} saved`), el('span', '', [card.x == null ? 'not on the plan: Edit to place it' : card.ref || 'on the plan', noteBits(card)].filter(Boolean).join(' · ')));
+    st.append(el('i', 'nnum', card.n), t);
+    if (!card.audio.length) st.append(iconBtn('mic', 'Add voice to this note', () => recStart(card.id)));
+    st.append(iconBtn('cam', 'Add a photo to this note', () => pickPhoto(card.id)), btn('', 'Edit', () => openEditor(card.id)));
+  } else {
+    const rm = !mode ? remind() : null, g = guide();
+    if (rm) {
+      cls = 'remind';
+      const t = el('div', 't');
+      t.append(el('b', '', `Part ${rm.p.n} · ${Math.round(rm.age / 60000)} min · ${fmtSize(rm.by)}`), el('span', '', `Save it and start part ${rm.p.n + 1}.`));
+      st.append(t, btn('', 'Later', () => { S.snooze = Date.now() + 15 * 60000; persist(); renderStrip(); }), btn('', 'Save', () => openSave()));
+    } else if (g) {
+      cls = 'guide';
+      const t = el('div', 't'); t.append(el('b', '', g.t), el('span', '', g.s));
+      const b = btn('', g.b); b.dataset.act = g.a;
+      st.append(t, b);
+    }
+  }
+  st.className = cls; st.hidden = !cls;
+}
+function toast(msg, o = {}) {
+  const t = $('#toast'), b = t.querySelector('button'), label = o.undo ? 'Undo' : o.action;
+  t.querySelector('span').textContent = msg;
+  b.hidden = !label;
+  if (label) { b.textContent = label; b.onclick = () => { t.hidden = true; (o.undo ? doUndo : o.fn)(); }; }
+  t.hidden = false; clearTimeout(toast.t);
+  toast.t = setTimeout(() => { t.hidden = true; }, o.ms || (label ? 6500 : 4200));
+}
+function ask(o) {
+  return new Promise(res => {
+    const m = $('#modal'), inp = $('#mI');
+    $('#mT').textContent = o.title || ''; $('#mP').textContent = o.text || ''; $('#mP').hidden = !o.text;
+    inp.hidden = !!o.noInput; inp.value = o.value || ''; inp.placeholder = o.placeholder || '';
+    inp.inputMode = o.inputmode || 'text';
+    $('#mOk').textContent = o.ok || 'OK';
+    m.hidden = false;
+    const done = v => { m.hidden = true; $('#mForm').onsubmit = null; $('#mNo').onclick = null; res(v); };
+    $('#mForm').onsubmit = e => { e.preventDefault(); done(o.noInput ? true : inp.value); };
+    $('#mNo').onclick = () => done(null);
+    if (!o.noInput) setTimeout(() => inp.focus(), 60);
+  });
+}
+function openSheet(id) {
+  if (sheetId && sheetId !== id) closeSheet();
+  sheetId = id; toggleLvMenu(false); $('#toast').hidden = true; $('#' + id).classList.add('open');
+  if (id === 'setup') { renderSetup(); updateReadouts(); }
+  if (id === 'nsheet') renderNotes();
+}
+function closeSheet() {
+  if (!sheetId) return;
+  const id = sheetId; sheetId = null; $('#' + id).classList.remove('open');
+  if (id === 'esheet') { flushEdit(); freeClips(); editId = null; dirty(); renderStrip(); }
+}
+function copyText(txt) {
+  const fallback = () => { const ta = el('textarea'); ta.value = txt; ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.append(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* ignore */ } ta.remove(); toast(ok ? 'Copied' : 'Copy failed on this browser.'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => toast('Copied'), fallback); else fallback();
+}
+document.addEventListener('click', e => {
+  if (!$('#lvMenu').hidden && !e.target.closest('#lvMenu') && !e.target.closest('[data-act=levels]')) toggleLvMenu(false);
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act;
+  if (a === 'levels') return toggleLvMenu();
+  if (a === 'pill' || a === 'start') return toggleTracking();
+  if (a === 'mic') return recStart();
+  if (a === 'photo') return pickPhoto(null);
+  if (a === 'fix') { if (mode === 'fix') return endMode(); closeSheet(); if (!plan) return; return setMode('fix'); }
+  if (a === 'notes') return sheetId === 'nsheet' ? closeSheet() : openSheet('nsheet');
+  if (a === 'save') return openSave();
+  if (a === 'newpart') return newPart();
+  if (a === 'svshare') return shareCopies();
+  if (a === 'setup') return sheetId === 'setup' ? closeSheet() : openSheet('setup');
+  if (a === 'close' || a === 'edone') return closeSheet();
+  if (a === 'erec') return recStart(editId);
+  if (a === 'ecam') return pickPhoto(editId);
+  if (a === 'elib') return pickPhoto(editId, true);
+  if (a === 'emove') { const n = noteById(editId); if (!n) return; closeSheet(); mvNote = n; activeId = n.id; return setMode('moveNote'); }
+  if (a === 'edel') {
+    const n = noteById(editId); if (!n) return;
+    return ask({ title: `Delete note ${n.n}?`, text: 'Its recordings and photos are removed from this phone.', ok: 'Delete', noInput: true }).then(ok => {
+      if (!ok) return;
+      clearTimeout(textT); editId = null; closeSheet(); deleteNote(n).then(() => toast(`Note ${n.n} deleted.`));
+    });
+  }
+  if (a === 'vclose') return closeViewer();
+  if (a === 'vdel') return deleteViewed();
+  if (a === 'vshare') return shareViewed();
+  if (a === 'pack') return $('#pack').click();
+  if (a === 'load') return $('#file').click();
+  if (a === 'sample') { closeSheet(); return useSample(); }
+  if (a === 'claude') return readPlan();
+  if (a === 'scale') { closeSheet(); return setMode('scaleA'); }
+  if (a === 'cal' || a === 'align' || a === 'north') {
+    const sp = ensureSensors(); closeSheet(); if (mode) endMode();
+    return sp.then(ok => { if (ok || a === 'north') setMode(a === 'cal' ? 'calA' : a === 'align' ? 'alignA' : 'northA'); });
+  }
+  if (a === 'keysave') {
+    const v = $('#key').value.trim(); if (!v) return toast('Paste your key first.');
+    key = v; try { localStorage.setItem(LSK, v); } catch (err) { /* ignore */ }
+    $('#key').value = ''; renderSetup();
+    return toast(v.startsWith('sk-ant-') ? 'Key saved on this phone.' : 'Saved, but Claude keys usually start with sk-ant-.');
+  }
+  if (a === 'keyclear') { key = ''; try { localStorage.removeItem(LSK); } catch (err) { /* ignore */ } renderSetup(); return toast('Key removed from this phone.'); }
+  if (a === 'reset') {
+    const n = realNotes().length;
+    return ask({ title: 'Erase everything on this phone?', text: `Removes the plans, calibration, trail and ${n ? 'all ' + plural(n, 'note') + ' with their recordings and photos' : 'notes'} from this phone. Copies saved to Files are not touched. Your API key stays.`, ok: 'Erase', noInput: true }).then(async ok => {
+      if (!ok) return;
+      clearTimeout(persist.t);
+      try { localStorage.removeItem(LS); await IDB.clear(); } catch (err) { /* ignore */ }
+      resetting = true; location.reload();
+    });
+  }
+});
+let resetting = false;
+for (const b of document.querySelectorAll('#segSrc button')) b.onclick = () => {
+  S.src = b.dataset.v;
+  if (S.src === 'compass' && Sens.on && Sens.compH == null) toast('No compass reading on this device yet.');
+  if (S.lastFix) Object.assign(S.lastFix, { est: [0, 0], path: 0, n: 0 });
+  renderSetup(); dirty(); scheduleUI(); renderStrip(); persist();
+};
+for (const b of document.querySelectorAll('#segUnit button')) b.onclick = () => { S.unit = b.dataset.v; renderSetup(); scheduleUI(); persist(); };
+for (const b of document.querySelectorAll('#segPhoto button')) b.onclick = () => { S.photoMax = +b.dataset.v; renderSetup(); persist(); };
+$('#sens').oninput = e => { S.sens = +e.target.value; $('#sensV').textContent = S.sens.toFixed(2) + ' m/s²'; persist(); };
+$('#decl').onchange = e => { const v = parseFloat(e.target.value); if (!isFinite(v)) return; S.decl = clamp(v, -40, 40); if (S.compNorth && S.northAngle != null) S.off.compass = n360(S.northAngle + S.decl); persist(); dirty(); };
+$('#stride').onchange = e => {
+  const v = parseFloat(String(e.target.value).replace(',', '.'));
+  if (!(v > 0)) return renderSetup();
+  const m = S.unit === 'm' ? v : v * FT;
+  if (m < 0.3 || m > 1.3) { toast('That stride looks off. Most people step 0.6 to 0.85 m (2 to 2.8 ft).'); return renderSetup(); }
+  S.strideM = m; S.strideP = S.pxPerM > 0 ? m * S.pxPerM : 0; renderSetup(); renderStrip(); persist();
+  if (!S.pxPerM) toast('Set the scale too, so the plan knows how long that is.');
+};
+$('#tAdapt').onchange = e => { S.adaptive = e.target.checked; persist(); };
+$('#tLearn').onchange = e => { S.learn = e.target.checked; renderSetup(); persist(); };
+$('#model').onchange = e => { S.model = e.target.value; persist(); };
+$('#mbFit').onclick = () => { follow = false; fitView(); updateUI(); };
+$('#mbGrid').onclick = () => { S.showGrid = !S.showGrid; dirty(); updateUI(); persist(); };
+$('#mbHead').onclick = () => {
+  S.headingUp = !S.headingUp;
+  if (S.headingUp && S.pos) follow = true;
+  if (S.headingUp && liveBearing() == null) toast('Turns the plan once direction is set and sensors are on.');
+  updateUI(); persist(); dirty();
+};
+$('#mbFollow').onclick = () => { follow = !follow; if (follow && S.pos) workZoom(); updateUI(); dirty(); if (follow && !S.pos) toast('Place yourself first: tap Fix.'); };
+function drawScope() {
+  const c = $('#scope'), w = c.clientWidth, h = c.clientHeight, d = V.dpr; if (!w) return;
+  if (c.width !== Math.round(w * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); }
+  const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h);
+  const rng = Math.max(3, S.sens * 2.4), Y = v => h / 2 - clamp(v / rng, -1, 1) * (h / 2 - 6), N = Sens.tr.length;
+  x.lineWidth = 1; x.strokeStyle = 'rgba(255,255,255,.12)'; x.beginPath(); x.moveTo(0, h / 2); x.lineTo(w, h / 2); x.stroke();
+  x.setLineDash([4, 4]); x.strokeStyle = 'rgba(255,210,63,.7)'; x.beginPath(); x.moveTo(0, Y(S.sens)); x.lineTo(w, Y(S.sens)); x.moveTo(0, Y(-S.sens * 0.45)); x.lineTo(w, Y(-S.sens * 0.45)); x.stroke(); x.setLineDash([]);
+  x.strokeStyle = '#2f8cff'; x.lineWidth = 2; x.beginPath();
+  for (let i = 0; i < N; i++) { const k = (Sens.ti + i) % N, X = i / (N - 1) * w; if (i) x.lineTo(X, Y(Sens.tr[k])); else x.moveTo(X, Y(Sens.tr[k])); }
+  x.stroke();
+  x.fillStyle = '#ffd23f';
+  for (let i = 0; i < N; i++) { const k = (Sens.ti + i) % N; if (Sens.tk[k]) x.fillRect(i / (N - 1) * w - 1.5, h - 12, 3, 9); }
+}
+function frame() {
+  requestAnimationFrame(frame);
+  if (follow && S.pos && !(G && G.k !== 'wait')) {
+    const dx = S.pos.x - V.cx, dy = S.pos.y - V.cy;
+    if (hyp(dx, dy) * V.s > 0.5) { V.cx += dx * 0.15; V.cy += dy * 0.15; needDraw = true; }
+  }
+  const lb = S.headingUp ? liveBearing() : null;
+  const tgt = S.headingUp ? (lb != null ? -lb * D2R : V.rot) : 0;
+  const dr = Math.atan2(Math.sin(tgt - V.rot), Math.cos(tgt - V.rot));
+  if (Math.abs(dr) > 0.001) { V.rot = Math.atan2(Math.sin(V.rot + dr * 0.15), Math.cos(V.rot + dr * 0.15)); needDraw = true; }
+  else if (!S.headingUp && V.rot !== 0) { V.rot = 0; needDraw = true; }
+  if (needDraw) { needDraw = false; render(ctx, V, true, plan ? scene() : null); }
+  if (uiDue) { uiDue = false; updateReadouts(); }
+  if (sheetId === 'setup' && Sens.on) drawScope();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    Sens.diffBefore = (Sens.gyroH != null && Sens.compH != null) ? adiff(Sens.gyroH, Sens.compH) : null;
+    if (Rec.on) recStop(); // the microphone is cut in the background; keep what was captured
+    if (!resetting) { flushEdit(); persistNow(); }
+  } else {
+    Sens.lastT = 0; if (Sens.diffBefore != null) Sens.rebase = 1;
+    if (tracking) { keepAwake(true); toast('Welcome back. Steps taken with the screen off were not counted; tap Fix if the dot is off.', { ms: 6500 }); }
+  }
+});
+addEventListener('pagehide', () => { if (!resetting) { flushEdit(); persistNow(); } });
+addEventListener('resize', () => { measure(); });
+if (wideMQ.addEventListener) wideMQ.addEventListener('change', measure);
+if (window.ResizeObserver) new ResizeObserver(() => measure()).observe($('#dock'));
+
+/* ---------- Claude ---------- */
+function resizedSize(w, h, maxEdge = 1568, maxTok = 1568) {
+  const tok = (a, b) => Math.ceil(a / 28) * Math.ceil(b / 28);
+  const fits = (a, b) => Math.ceil(a / 28) * 28 <= maxEdge && Math.ceil(b / 28) * 28 <= maxEdge && tok(a, b) <= maxTok;
+  if (fits(w, h)) return [w, h];
+  if (h > w) { const r = resizedSize(h, w, maxEdge, maxTok); return [r[1], r[0]]; }
+  const ar = w / h, rte = x => { const f = Math.floor(x); return x - f !== 0.5 ? Math.round(x) : (f % 2 === 0 ? f : f + 1); };
+  let lo = 1, hi = w;
+  while (lo + 1 < hi) { const mid = (lo + hi) >> 1; if (fits(mid, Math.max(rte(mid / ar), 1))) lo = mid; else hi = mid; }
+  return [lo, Math.max(rte(lo / ar), 1)];
+}
+function canvasData(src, w, h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, w, h);
+  let type = 'image/png', url = c.toDataURL(type);
+  if (url.length > 9e6) { type = 'image/jpeg'; url = c.toDataURL(type, 0.9); }
+  c.width = c.height = 0;
+  return { type: 'image', source: { type: 'base64', media_type: type, data: url.slice(url.indexOf(',') + 1) } };
+}
+async function claudeCall(content, schema, maxTokens, signal) {
+  if (!key) throw Object.assign(new Error('no key'), { code: 'nokey' });
+  let res;
+  try {
+    res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', signal,
+      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' },
+      body: JSON.stringify({ model: S.model, max_tokens: maxTokens, output_config: { format: { type: 'json_schema', schema } }, messages: [{ role: 'user', content }] })
+    });
+  } catch (e) { if (e.name === 'AbortError') throw e; throw Object.assign(new Error('offline'), { code: 'offline' }); }
+  const j = await res.json().catch(() => null);
+  if (!res.ok) throw Object.assign(new Error((j && j.error && j.error.message) || 'HTTP ' + res.status), { code: 'http', status: res.status });
+  if (j.stop_reason === 'max_tokens') throw Object.assign(new Error('cut'), { code: 'cut' });
+  const txt = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+  try { return JSON.parse(txt); } catch (e) { throw Object.assign(new Error('bad json'), { code: 'badjson' }); }
+}
+function errMsg(e) {
+  if (e && e.name === 'AbortError') return 'Stopped.';
+  switch (e && e.code) {
+    case 'nokey': return 'Add your Claude API key in Setup first.';
+    case 'offline': return 'Could not reach Claude. Read the plan where you have signal.';
+    case 'cut': return 'Claude ran out of room for its answer. Try again.';
+    case 'badjson': return 'Claude’s answer could not be read. Try again.';
+    case 'http': {
+      const s = e.status;
+      if (s === 401) return 'Your API key was rejected. Check it in Setup.';
+      if (s === 404) return 'That model is not available to your key. Pick another model in Setup.';
+      if (s === 413) return 'The image was too large for the API.';
+      if (s === 429) return 'Rate limited. Wait a minute and try again.';
+      if (s >= 500) return 'Claude is busy right now. Try again shortly.';
+      return 'Claude said: ' + e.message;
+    }
+  }
+  return 'Something went wrong: ' + ((e && e.message) || e);
+}
+const PT = { type: 'array', items: { type: 'number' } };
+const PLAN_SCHEMA = {
+  type: 'object', additionalProperties: false,
+  required: ['sheet', 'grid_v', 'grid_h', 'dims', 'scale_text', 'inches_per_foot', 'north_found', 'north_tail', 'north_head', 'notes'],
+  properties: {
+    sheet: { type: 'string' },
+    grid_v: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['label', 'x'], properties: { label: { type: 'string' }, x: { type: 'number' } } } },
+    grid_h: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['label', 'y'], properties: { label: { type: 'string' }, y: { type: 'number' } } } },
+    dims: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['from', 'to', 'feet'], properties: { from: { type: 'string' }, to: { type: 'string' }, feet: { type: 'number' } } } },
+    scale_text: { type: 'string' }, inches_per_foot: { type: 'number' },
+    north_found: { type: 'boolean' }, north_tail: PT, north_head: PT, notes: { type: 'string' }
+  }
+};
+const planPrompt = (w, h) => `This image is ${w} x ${h} pixels: a floor plan of a building or parking garage. Your answer will place a walking person on this plan, so precision matters more than completeness.
+
+Give pixel coordinates in this image (origin top-left, x to the right, y down):
+1. grid_v: each vertical column grid line (constant x): its label from the grid bubble and the x pixel position of the line itself. Left to right.
+2. grid_h: each horizontal column grid line (constant y): label and y pixel position. Top to bottom.
+3. dims: dimension strings that run between two grid lines: the two grid labels and the length in decimal feet (30'-6" is 30.5; convert metric to feet). Include individual bays and overall strings you can read.
+4. scale_text and inches_per_foot: the drawing scale that applies to this plan (1/16" = 1'-0" is 0.0625; 1" = 20' is 0.05). Use "" and 0 if there is none, it says NTS, or it belongs to another view.
+5. north_found, north_tail, north_head: pixel points at the tail and the tip of the north arrow; false and [0,0] if there is none.
+6. sheet: the sheet or level title. notes: one short sentence on anything that would mislead step tracking (split levels, ramps, mezzanines), or "".
+
+Leave out grid lines without a readable label and anything you cannot read clearly rather than guessing.`;
+let clAbort = null;
+async function readPlan() {
+  if (clAbort) { clAbort.abort(); return; }
+  if (!plan) return toast('Load a plan first.');
+  if (!key) { toast('Add your Claude API key first.'); $('#cKey').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  const [w, h] = resizedSize(plan.w, plan.h, 2576, 4784), lvl = S.cur;
+  const content = [canvasData(plan.img, w, h), { type: 'text', text: planPrompt(w, h) }];
+  clAbort = new AbortController();
+  const timer = setTimeout(() => clAbort && clAbort.abort(), 180000);
+  renderClaude();
+  try {
+    const r = await claudeCall(content, PLAN_SCHEMA, 8000, clAbort.signal);
+    if (S.cur !== lvl) toast('You changed level while Claude was reading; read this level again.');
+    else toast(applyClaude(r, w, h), { ms: 6000 });
+  } catch (e) { toast(errMsg(e), { ms: 6000 }); }
+  finally { clearTimeout(timer); clAbort = null; renderSetup(); }
+}
+function applyClaude(r, sw, sh) {
+  const fx = plan.w / sw, fy = plan.h / sh;
+  const lines = (arr, k, f, lim) => {
+    const seen = new Set(), out = [];
+    for (const o of Array.isArray(arr) ? arr : []) {
+      const label = String((o && o.label) || '').trim().slice(0, 8), v = +(o && o[k]);
+      if (!label || !isFinite(v) || seen.has(label.toUpperCase())) continue;
+      const p = v * f; if (p < -lim * 0.02 || p > lim * 1.02) continue;
+      seen.add(label.toUpperCase()); out.push({ label, p });
+    }
+    return out.sort((a, b) => a.p - b.p);
+  };
+  const v = lines(r.grid_v, 'x', fx, plan.w), h = lines(r.grid_h, 'y', fy, plan.h);
+  const find = L => { const k = String(L || '').trim().toUpperCase(), a = v.find(l => l.label.toUpperCase() === k); if (a) return ['v', a]; const b = h.find(l => l.label.toUpperCase() === k); return b ? ['h', b] : null; };
+  const est = [];
+  for (const d of Array.isArray(r.dims) ? r.dims : []) {
+    const f = +d.feet, a = find(d.from), b = find(d.to);
+    if (!(f > 1) || !a || !b || a[0] !== b[0] || a[1] === b[1]) continue;
+    est.push({ v: Math.abs(a[1].p - b[1].p) / (f * FT), w: f });
+  }
+  let gridScale = null;
+  if (est.length) { est.sort((a, b) => a.v - b.v); const tot = est.reduce((s, e) => s + e.w, 0); let acc = 0; for (const e of est) { acc += e.w; if (acc >= tot / 2) { gridScale = e.v; break; } } }
+  const lv = curLevel(), ppp = lv && lv.src && lv.src.pxPerPt, ipf = +r.inches_per_foot;
+  const pdfScale = ppp && ipf > 0 && ipf < 2 ? ppp * 72 * ipf / FT : null;
+  let north = null;
+  if (r.north_found && Array.isArray(r.north_tail) && Array.isArray(r.north_head)) {
+    const A = { x: r.north_tail[0] * fx, y: r.north_tail[1] * fy }, B = { x: r.north_head[0] * fx, y: r.north_head[1] * fy };
+    if (hyp(B.x - A.x, B.y - A.y) > 4) north = bearing(A, B);
+  }
+  S.grid = (v.length || h.length) ? { v, h } : S.grid;
+  S.cl = { at: Date.now(), sheet: String(r.sheet || '').slice(0, 120), scaleText: String(r.scale_text || '').slice(0, 40), gridScale, pdfScale, north, notes: String(r.notes || '').slice(0, 240), nv: v.length, nh: h.length, nd: est.length, applied: null };
+  if (!S.pxPerM && (gridScale || pdfScale)) { setScale(gridScale || pdfScale); S.cl.applied = gridScale ? 'grid' : 'pdf'; }
+  dirty(); updateUI(); renderSetup(); scheduleUI(); renderStrip(); persist();
+  if (!v.length && !h.length) return 'Claude found no labelled column grid on this plan.';
+  return `Claude found ${v.length} + ${h.length} grid lines${S.cl.applied ? ' and set the scale from them; check it in Setup' : ''}.`;
+}
+function renderClaude() {
+  const o = $('#clOut'); o.textContent = '';
+  $('#clBtn').textContent = clAbort ? 'Stop' : (S.cl ? 'Read this level again' : 'Read this level');
+  if (clAbort) { o.append(el('div', 'busy', 'Claude is reading the plan. This takes 20 to 60 seconds.')); return; }
+  const r = S.cl; if (!r) return;
+  const add = (title, sub, label, fn) => {
+    const d = el('div', 'sug'), t = el('div'); t.append(el('b', '', title)); if (sub) t.append(el('span', '', sub)); d.append(t);
+    if (label) d.append(btn('btn sm', label, fn));
+    o.append(d);
+  };
+  const near = s => Math.abs(s / (S.pxPerM || 1) - 1) < 0.005;
+  const cmp = s => S.pxPerM ? (near(s) ? 'In use.' : `${Math.abs((s / S.pxPerM - 1) * 100).toFixed(1)}% from the scale in use.`) : '';
+  const use = s => () => { setScale(s); renderSetup(); scheduleUI(); renderStrip(); persist(); dirty(); toast(`Scale set. This plan covers about ${fmtLen(plan.w / s, 0)} across.`); };
+  add(r.sheet || 'Plan read', `${r.nv} vertical and ${r.nh} horizontal grid lines · ${new Date(r.at).toLocaleString()}`);
+  if (r.gridScale) add(`Scale from grid dimensions: 1 ft = ${(r.gridScale * FT).toFixed(2)} px`, `${plural(r.nd, 'dimension')} used. ${cmp(r.gridScale)}`, near(r.gridScale) ? null : 'Use', use(r.gridScale));
+  if (r.pdfScale) add(`Drawing scale ${r.scaleText}: 1 ft = ${(r.pdfScale * FT).toFixed(2)} px`, `From the PDF page size. ${cmp(r.pdfScale)}`, near(r.pdfScale) ? null : 'Use', use(r.pdfScale));
+  else if (r.scaleText) add(`Drawing scale ${r.scaleText}`, 'Only usable from a PDF. For a photo, set the scale with two taps.');
+  if (r.north != null) add(`North arrow points ${Math.round(r.north)}° from the top of the plan`, 'Used in compass mode.', 'Use', () => {
+    S.northAngle = r.north; S.compNorth = true; S.off.compass = n360(r.north + S.decl);
+    if (Sens.compS != null && Sens.gyroS != null && S.off.gyro == null) S.off.gyro = n360(Sens.compS + S.off.compass - Sens.gyroS);
+    renderSetup(); persist(); dirty(); toast('North arrow set for compass mode.');
+  });
+  if (r.notes) add('Watch out', r.notes);
+}
+const TAG_SCHEMA = { type: 'object', additionalProperties: false, required: ['found', 'v_label', 'h_label', 'seen'], properties: { found: { type: 'boolean' }, v_label: { type: 'string' }, h_label: { type: 'string' }, seen: { type: 'string' } } };
+$('#tagcam').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) fixFromPhoto(f); });
+async function fixFromPhoto(file) {
+  if (mode === 'fix') endMode();
+  if (!S.grid) return toast('Fixing from a photo needs the column grid on this level.');
+  toast('Claude is reading the column tag…', { ms: 60000 });
+  try {
+    const img = await fileImage(file), [w, h] = resizedSize(img.width, img.height, 1568, 1568);
+    const lv = S.grid.v.map(l => l.label).join(', '), lh = S.grid.h.map(l => l.label).join(', ');
+    const text = `I am standing next to a column in a building whose column grid has vertical grid lines labelled ${lv || '(none)'} and horizontal grid lines labelled ${lh || '(none)'}. Read the grid marker visible in this photo (painted on the column, a sign or a placard) and return which vertical-line label and which horizontal-line label it names, using exactly the labels listed. Put the text you see in "seen". If no readable grid marker is visible, set found to false.`;
+    const r = await claudeCall([canvasData(img, w, h), { type: 'text', text }], TAG_SCHEMA, 600);
+    const same = (a, b) => String(a).trim().toUpperCase() === String(b).trim().toUpperCase();
+    const a = S.grid.v.find(l => same(l.label, r.v_label)), b = S.grid.h.find(l => same(l.label, r.h_label));
+    if (!r.found || !a || !b) return toast(r.seen ? `Claude read “${r.seen}” but could not match it to the plan grid.` : 'Claude could not read a grid marker in that photo.', { ms: 6000 });
+    setFix({ x: a.p, y: b.p }, { msg: `Claude read “${r.seen}” · fixed at ${a.label}/${b.label}` });
+  } catch (e) { toast(errMsg(e), { ms: 6000 }); }
+}
+
+/* ---------- plans ---------- */
+async function fileImage(file, maxEdge = 4096, maxPx = 12e6) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.decoding = 'async'; img.src = url;
+    await img.decode();
+    const w0 = img.naturalWidth, h0 = img.naturalHeight;
+    if (!w0 || !h0) throw new Error('the image is empty');
+    const k = Math.min(1, maxEdge / Math.max(w0, h0), Math.sqrt(maxPx / (w0 * h0)));
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w0 * k)); c.height = Math.max(1, Math.round(h0 * k));
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  } finally { URL.revokeObjectURL(url); }
+}
+function loadScript(src) {
+  return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('the PDF reader did not load (no connection?)')); document.head.append(s); });
+}
+async function pdfPage(file) {
+  toast('Opening the PDF…', { ms: 60000 });
+  if (!window.pdfjsLib) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  let page = 1;
+  if (doc.numPages > 1) {
+    const v = await ask({ title: 'Which page is the plan?', text: `This PDF has ${doc.numPages} pages.`, value: '1', inputmode: 'numeric', ok: 'Open page' });
+    if (v === null) { toast('Cancelled.'); return null; }
+    page = clamp(parseInt(v, 10) || 1, 1, doc.numPages);
+  }
+  toast(`Drawing page ${page}…`, { ms: 60000 });
+  const pg = await doc.getPage(page), vp1 = pg.getViewport({ scale: 1 });
+  const sc = Math.min(4096 / Math.max(vp1.width, vp1.height), Math.sqrt(12e6 / (vp1.width * vp1.height)));
+  const vp = pg.getViewport({ scale: sc });
+  const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  await pg.render({ canvasContext: x, viewport: vp }).promise;
+  const pages = doc.numPages; try { doc.destroy(); } catch (e) { /* ignore */ }
+  return { c, pages, src: { file: file.name, page, pxPerPt: sc, x0: 0, y0: 0 } };
+}
+async function storePlan(id, c) {
+  const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+  if (!b) throw new Error('the plan could not be stored');
+  await IDB.put('plan:' + id, { buf: await b.arrayBuffer(), type: b.type });
+}
+function resetForNewPlans(levels, id, name) {
+  clearDemo(); syncLevel();
+  Object.assign(S, { levels, setId: id, setName: name, cur: null, pos: null, lastFix: null, lastBearing: null, strideP: 0, off: { gyro: null, compass: null }, northAngle: null, compNorth: false, calAt: 0, wasTracking: false });
+  plan = null; tracking = false; keepAwake(Rec.on);
+}
+async function addLevel(c, meta) {
+  if (!S.setId || S.setId === 'sample') resetForNewPlans([], uid(), 'My plans');
+  const l = { id: uid(), name: meta.name, w: c.width, h: c.height, src: meta.src || null, sample: 0, pxPerM: 0, grid: null, cl: null, trail: [], fixes: [] };
+  await storePlan(l.id, c);
+  syncLevel(); S.levels.push(l); persistNow();
+  await switchLevel(l.id, { quiet: true, img: c });
+}
+$('#file').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+  closeSheet();
+  try {
+    let c, src = null, guess = f.name.replace(/\.[a-z0-9]+$/i, '');
+    if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) { const r = await pdfPage(f); if (!r) return; c = r.c; src = r.src; if (r.pages > 1) guess = `Page ${r.src.page}`; }
+    else { toast('Opening the plan…', { ms: 30000 }); c = await fileImage(f); }
+    $('#toast').hidden = true;
+    const nm = await ask({ title: 'Name this level', text: 'For example Level 2 or Roof.', value: guess.slice(0, 30), ok: 'Add level' });
+    if (nm === null) { toast('Cancelled.'); return; }
+    await addLevel(c, { name: (nm.trim() || guess || 'Level').slice(0, 40), src });
+    toast('Level added. Next: a calibration walk.', { ms: 6000 });
+  } catch (err) { toast('Could not open that file: ' + ((err && err.message) || err), { ms: 7000 }); }
+});
+async function renameLevel(l) {
+  const nm = await ask({ title: 'Rename this level', value: l.name, ok: 'Rename' });
+  if (nm === null || !nm.trim()) return;
+  l.name = nm.trim().slice(0, 40); persistNow(); updateUI(); renderSetup();
+}
+async function removeLevel(l) {
+  const cnt = S.notes.filter(n => n.lvl === l.id).length;
+  if (!(await ask({ title: `Remove ${l.name}?`, text: `The drawing is removed from this phone.${cnt ? ` ${plural(cnt, 'note')} recorded on it stay in your parts and keep their coordinates.` : ''}`, ok: 'Remove', noInput: true }))) return;
+  const wasCur = l.id === S.cur;
+  if (mode) endMode();
+  S.levels = S.levels.filter(q => q !== l); IDB.del('plan:' + l.id).catch(() => {});
+  if (!S.levels.length) { S.cur = null; plan = null; await useSample(false); }
+  else if (wasCur) { S.cur = null; plan = null; S.pos = null; S.lastFix = null; await switchLevel(S.levels[0].id, { quiet: true }); }
+  persistNow(); renderSetup(); updateUI(); dirty();
+}
+
+/* ---------- plan packs: every level of one building in a single file ---------- */
+function dataToBlob(u) {
+  const i = u.indexOf(','), bin = atob(u.slice(i + 1)), a = new Uint8Array(bin.length);
+  for (let j = 0; j < bin.length; j++) a[j] = bin.charCodeAt(j);
+  return new Blob([a], { type: u.slice(5, i).split(';')[0] || 'image/jpeg' });
+}
+async function installPack(pack) {
+  if (!pack || pack.format !== 'plantracker-pack' || !Array.isArray(pack.levels) || !pack.levels.length) throw new Error('that file is not a plan pack');
+  const levels = [];
+  for (let i = 0; i < pack.levels.length; i++) {
+    const L = pack.levels[i], from = L.img || L.url; if (!from) continue;
+    const blob = /^data:/.test(from) ? dataToBlob(from) : await (await fetch(from)).blob();
+    const c = await fileImage(blob, 4096, 12.6e6);
+    const k = L.w ? c.width / L.w : 1, id = String(L.id || `L${i + 1}`);
+    const sg = g => g ? { v: (g.v || []).map(q => ({ label: String(q.label), p: q.p * k })).sort((a, b) => a.p - b.p), h: (g.h || []).map(q => ({ label: String(q.label), p: q.p * k })).sort((a, b) => a.p - b.p) } : null;
+    if (Math.abs(k - 1) < 1e-6) await IDB.put('plan:' + id, { buf: await blob.arrayBuffer(), type: blob.type || 'image/jpeg' }); else await storePlan(id, c);
+    levels.push({ id, name: String(L.name || `Level ${i + 1}`).slice(0, 40), sub: String(L.sub || '').slice(0, 60), ppmY: (L.pxPerMy || 0) * k, w: c.width, h: c.height, src: L.src ? Object.assign({}, L.src, { pxPerPt: (L.src.pxPerPt || 0) * k }) : null, sample: 0, pxPerM: (L.pxPerM || 0) * k, grid: sg(L.grid), cl: null, trail: [], fixes: [] });
+    c.width = c.height = 0;
+  }
+  if (!levels.length) throw new Error('the plan pack has no drawings');
+  const old = S.levels;
+  if (mode) endMode();
+  resetForNewPlans(levels, String(pack.id || uid()), String(pack.name || 'Plans').slice(0, 60));
+  for (const l of old) if (!l.sample && !levels.some(q => q.id === l.id)) IDB.del('plan:' + l.id).catch(() => {});
+  persistNow();
+  await switchLevel((levels.find(l => l.id === pack.start) || levels[0]).id, { quiet: true });
+  updateUI(); renderSetup(); renderStrip();
+}
+$('#pack').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+  closeSheet(); toast('Loading the plan pack…', { ms: 120000 });
+  try {
+    const pack = JSON.parse(await f.text());
+    if (realNotes().length && S.setId !== 'sample' && pack.id !== S.setId && !(await ask({ title: 'Replace the plans on this phone?', text: 'Your notes stay in their parts and keep their coordinates, but they will no longer show on a drawing.', ok: 'Replace', noInput: true }))) { $('#toast').hidden = true; return; }
+    await installPack(pack); S.autoPack = pack.id || S.autoPack; persistNow();
+    toast(`${S.setName}: ${plural(S.levels.length, 'plan')} loaded. Pick one with the button at the top left.`, { ms: 7000 });
+  } catch (err) { toast('That plan pack could not be loaded: ' + ((err && err.message) || err), { ms: 8000 }); }
+});
+
+/* ---------- sample garage ---------- */
+function buildSample(lv) {
+  const PF = 8, ML = 230, MT = 230, BW = 210 * PF, BH = 180 * PF, W = ML + BW + 230, H = MT + BH + 300;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'), F = '"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif', INK = '#1b1d21';
+  const X = i => ML + i * 30 * PF, Y = j => MT + j * 60 * PF;
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#f2f3f5'; x.fillRect(X(0) - 14, Y(0) - 14, BW + 28, BH + 28);
+  x.strokeStyle = '#8b929c'; x.lineWidth = 2; x.beginPath();
+  for (let j = 0; j < 3; j++) for (const [ya, yb] of [[Y(j) + 6, Y(j) + 144], [Y(j) + 336, Y(j) + 474]]) for (let xx = X(0) + 72; xx < X(7) - 20; xx += 72) { x.moveTo(xx, ya); x.lineTo(xx, yb); }
+  x.stroke();
+  x.fillStyle = '#b9bec5';
+  const chev = (cx, cy, d) => { x.beginPath(); x.moveTo(cx - 20 * d, cy - 24); x.lineTo(cx - 4 * d, cy - 24); x.lineTo(cx + 20 * d, cy); x.lineTo(cx - 4 * d, cy + 24); x.lineTo(cx - 20 * d, cy + 24); x.lineTo(cx + 4 * d, cy); x.closePath(); x.fill(); };
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 7; i++) chev(X(i) + 120, Y(j) + 240, j === 1 ? -1 : 1);
+  const box = (bx, by, bw, bh, label) => {
+    x.fillStyle = '#fff'; x.fillRect(bx, by, bw, bh);
+    x.save(); x.beginPath(); x.rect(bx, by, bw, bh); x.clip(); x.strokeStyle = '#c9cdd3'; x.lineWidth = 2; x.beginPath();
+    for (let k = -bh; k < bw; k += 16) { x.moveTo(bx + k, by + bh); x.lineTo(bx + k + bh, by); }
+    x.stroke(); x.restore();
+    x.strokeStyle = INK; x.lineWidth = 4; x.strokeRect(bx, by, bw, bh);
+    x.font = `700 28px ${F}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const tw = x.measureText(label).width; x.fillStyle = '#fff'; x.fillRect(bx + bw / 2 - tw / 2 - 8, by + bh / 2 - 19, tw + 16, 38);
+    x.fillStyle = INK; x.fillText(label, bx + bw / 2, by + bh / 2 + 1);
+  };
+  box(X(0) + 16, Y(0) + 16, 160, 124, 'STAIR 1');
+  box(X(0) + 188, Y(0) + 16, 96, 124, 'ELEV');
+  box(X(7) - 176, Y(3) - 140, 160, 124, 'STAIR 2');
+  if (lv < 3) box(X(5) + 10, Y(2) + 10, 460, 128, 'RAMP UP');
+  if (lv > 1) box(X(1) + 10, Y(1) - 138, 460, 128, 'RAMP DOWN');
+  x.strokeStyle = INK; x.lineWidth = 6; x.strokeRect(X(0) - 14, Y(0) - 14, BW + 28, BH + 28);
+  if (lv === 1) {
+    x.fillStyle = '#fff'; x.fillRect(X(0) - 20, Y(1) + 168, 12, 144);
+    x.fillStyle = INK; x.font = `600 26px ${F}`; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText('ENTRY', X(0) + 22, Y(1) + 240);
+  }
+  x.fillStyle = INK;
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) x.fillRect(X(i) - 10, Y(j) - 10, 20, 20);
+  x.save(); x.strokeStyle = '#7d8590'; x.lineWidth = 2; x.setLineDash([30, 8, 5, 8]); x.beginPath();
+  for (let i = 0; i < 8; i++) { x.moveTo(X(i), MT - 126); x.lineTo(X(i), Y(3) + 60); }
+  for (let j = 0; j < 4; j++) { x.moveTo(ML - 126, Y(j)); x.lineTo(X(7) + 60, Y(j)); }
+  x.stroke(); x.restore();
+  const bub = (bx, by, t) => { x.beginPath(); x.arc(bx, by, 34, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 3; x.strokeStyle = INK; x.stroke(); x.fillStyle = INK; x.font = `700 36px ${F}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, bx, by + 2); };
+  'ABCDEFGH'.split('').forEach((t, i) => bub(X(i), MT - 160, t));
+  '1234'.split('').forEach((t, j) => bub(ML - 160, Y(j), t));
+  x.strokeStyle = INK; x.fillStyle = INK; x.lineWidth = 2; x.font = `600 24px ${F}`;
+  const tick = (tx, ty) => { x.beginPath(); x.moveTo(tx - 7, ty + 7); x.lineTo(tx + 7, ty - 7); x.stroke(); };
+  const dimH = (x0, x1, y, t) => { x.beginPath(); x.moveTo(x0 - 10, y); x.lineTo(x1 + 10, y); x.stroke(); tick(x0, y); tick(x1, y); x.textAlign = 'center'; x.textBaseline = 'bottom'; x.fillText(t, (x0 + x1) / 2, y - 5); };
+  const dimV = (y0, y1, xx, t) => { x.beginPath(); x.moveTo(xx, y0 - 10); x.lineTo(xx, y1 + 10); x.stroke(); tick(xx, y0); tick(xx, y1); x.save(); x.translate(xx - 5, (y0 + y1) / 2); x.rotate(-Math.PI / 2); x.textAlign = 'center'; x.textBaseline = 'bottom'; x.fillText(t, 0, 0); x.restore(); };
+  for (let i = 0; i < 7; i++) dimH(X(i), X(i + 1), MT - 46, `30'-0"`);
+  dimH(X(0), X(7), MT - 88, `210'-0"`);
+  for (let j = 0; j < 3; j++) dimV(Y(j), Y(j + 1), ML - 46, `60'-0"`);
+  dimV(Y(0), Y(3), ML - 88, `180'-0"`);
+  const nx = W - 150, ny = H - 140;
+  x.beginPath(); x.arc(nx, ny, 50, 0, Math.PI * 2); x.lineWidth = 3; x.strokeStyle = INK; x.stroke();
+  x.beginPath(); x.moveTo(nx, ny - 44); x.lineTo(nx + 18, ny + 30); x.lineTo(nx, ny + 16); x.lineTo(nx - 18, ny + 30); x.closePath(); x.fillStyle = INK; x.fill();
+  x.font = `700 30px ${F}`; x.textAlign = 'center'; x.textBaseline = 'bottom'; x.fillText('N', nx, ny - 56);
+  x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.font = `700 46px ${F}`; x.fillText(`SAMPLE PARKING LEVEL ${lv}`, ML - 14, H - 150);
+  x.font = `500 28px ${F}`; x.fillStyle = '#4b525c'; x.fillText('Column grid 30 ft × 60 ft · a made-up garage for trying the app', ML - 14, H - 106);
+  return { c };
+}
+function sampleSet() {
+  const grid = () => ({ v: 'ABCDEFGH'.split('').map((label, i) => ({ label, p: 230 + i * 240 })), h: '1234'.split('').map((label, j) => ({ label, p: 230 + j * 480 })) });
+  return [1, 2, 3].map(i => ({ id: 'S' + i, name: 'Level ' + i, w: 2140, h: 1970, src: null, sample: i, pxPerM: 8 / FT, grid: grid(), cl: null, trail: [], fixes: [] }));
+}
+function demoState() {
+  let a = 7; const rnd = () => { a = (a * 16807) % 2147483647; return a / 2147483647; };
+  const pts = [{ x: 430, y: 380 }];
+  const leg = (x0, y0, x1, y1) => { const n = Math.max(1, Math.round(hyp(x1 - x0, y1 - y0) / 18.6)); for (let i = 1; i <= n; i++) pts.push({ x: x0 + (x1 - x0) * i / n + (rnd() - 0.5) * 3, y: y0 + (y1 - y0) * i / n + (rnd() - 0.5) * 3 }); };
+  leg(430, 380, 436, 470); leg(436, 470, 905, 482); leg(905, 482, 922, 930);
+  const seg2 = [{ x: 900, y: 950 }];
+  for (let i = 1; i <= 6; i++) seg2.push({ x: 900 - 18 * i, y: 950 + (rnd() - 0.5) * 3 });
+  const end = seg2[seg2.length - 1];
+  S.trail.length = 0; S.trail.push(pts, seg2);
+  S.fixes.length = 0; S.fixes.push({ x: 430, y: 380 }, { x: 900, y: 950, fx: 922, fy: 930 });
+  Object.assign(S, { pos: { x: end.x, y: end.y }, lastFix: { x: 900, y: 950, est: [end.x - 900, end.y - 950], path: 108, n: 6 }, lastBearing: 270, steps: pts.length + 5, demo: true });
+  S.notes = S.notes.filter(n => !n.demo);
+  if (!S.notes.length) {
+    const d = (n, x, y, ref, tag, qty) => ({ id: 'demo' + n, n, demo: true, pid: null, t: Date.now(), m: 0, lvl: 'S2', lvn: 'Level 2', x, y, ref, det: '', hdg: null, drift: null, placed: 'tap', tag, qty, unit: 'SF', text: 'Sample note', audio: [], photos: [] });
+    S.notes.push(d(1, 1080, 760, 'D–E / 2–3', 'Delamination', 12), d(2, 722, 718, 'C / 2', 'Spall', 4));
+  }
+}
+async function useSample(confirmFirst = true) {
+  if (confirmFirst && S.setId && S.setId !== 'sample' && S.levels.length && !(await ask({ title: 'Switch to the sample garage?', text: 'Your own plans are removed from this phone. Notes stay in their parts.', ok: 'Use sample', noInput: true }))) return;
+  try { await Promise.race([document.fonts.load('700 36px "Barlow Semi Condensed"'), sleep(1500)]); } catch (e) { /* fallback font */ }
+  if (mode) endMode();
+  const old = S.levels;
+  resetForNewPlans(sampleSet(), 'sample', 'Sample garage');
+  for (const l of old) if (!l.sample) IDB.del('plan:' + l.id).catch(() => {});
+  await switchLevel('S2', { quiet: true });
+  demoState();
+  fitView(); dirty(); updateUI(); renderSetup(); scheduleUI(); renderStrip(); persistNow();
+}
+
+/* ---------- start ---------- */
+async function migrateV1() {
+  try {
+    const o = JSON.parse(localStorage.getItem('plantrack.v1') || 'null');
+    if (!o || !o.planMeta || o.planMeta.sample) return false;
+    const rec = await IDB.get('plan'); if (!rec || !rec.buf) return false;
+    const id = uid();
+    await IDB.put('plan:' + id, rec); await IDB.del('plan');
+    for (const k of ['unit', 'strideM', 'strideP', 'ampRef', 'adaptive', 'learn', 'src', 'decl', 'sens', 'model', 'calAt']) if (k in o) S[k] = o[k];
+    S.off = Object.assign({ gyro: null, compass: null }, o.off || {});
+    S.levels = [{ id, name: String(o.planMeta.name || 'Plan').slice(0, 40), w: o.planMeta.w, h: o.planMeta.h, src: o.planMeta.pdf ? { page: o.planMeta.pdf.page, pxPerPt: o.planMeta.pdf.scale, x0: 0, y0: 0 } : null, sample: 0, pxPerM: o.pxPerM || 0, grid: o.grid || null, cl: o.cl || null, trail: [], fixes: [] }];
+    S.setId = uid(); S.setName = 'My plans'; S.cur = id; S.seen = true;
+    localStorage.removeItem('plantrack.v1');
+    return true;
+  } catch (e) { return false; }
+}
+async function boot() {
+  measure();
+  let had = restore();
+  try { key = localStorage.getItem(LSK) || ''; } catch (e) { key = ''; }
+  try {
+    const recs = await IDB.all('n:');
+    S.notes = (recs || []).filter(n => n && n.id && Array.isArray(n.audio) && Array.isArray(n.photos)).sort((a, b) => a.n - b.n);
+  } catch (e) { S.notes = []; toast('Stored notes could not be read. Check that this is not a private tab.', { ms: 9000 }); }
+  for (const n of S.notes) {
+    S.seq = Math.max(S.seq, n.n);
+    if (!S.parts.some(p => p.id === n.pid)) S.parts.push({ id: n.pid, n: S.parts.reduce((m, q) => Math.max(m, q.n), 0) + 1, t0: n.t, t1: n.t, saved: 0 });
+  }
+  if (!had) had = await migrateV1();
+  const embEl = $('#planpack'); let emb = null, fresh = false;
+  if (embEl) { try { emb = JSON.parse(embEl.textContent); } catch (e) { emb = null; } }
+  if (emb && emb.id !== S.autoPack) {
+    try { await installPack(emb); S.autoPack = emb.id; fresh = true; }
+    catch (e) { toast('The built-in plans could not be loaded: ' + ((e && e.message) || e), { ms: 9000 }); }
+  }
+  if (embEl) embEl.remove();
+  if (!plan && S.levels.length) {
+    const l = curLevel() || S.levels[0];
+    try { const img = await levelImage(l); if (img) { plan = { img, w: img.width, h: img.height }; S.cur = l.id; loadLevelFields(l); } } catch (e) { /* fall back to the sample */ }
+  }
+  if (!plan) {
+    const lost = S.levels.length && S.setId !== 'sample';
+    await useSample(false);
+    if (lost) toast('Your plans could not be reopened, so the sample is showing. Load the plan pack again in Setup.', { ms: 9000 });
+  } else if (S.demo) { if (S.setId === 'sample') demoState(); else S.demo = false; }
+  ensurePart(); tracking = false;
+  measure(); fitView();
+  if (S.pos && !S.demo) { workZoom(); centerOn(S.pos); }
+  updateUI(); renderSetup(); updateReadouts(); renderStrip();
+  requestAnimationFrame(frame);
+  if (fresh) toast(`${S.setName}: ${plural(S.levels.length, 'plan')} ready. Pick one with the button at the top left.`, { ms: 8000 });
+  else if (!S.seen && S.setId === 'sample') setTimeout(() => toast('A sample garage is showing. Your own plans load in Setup, under Plans.', { ms: 8000 }), 700);
+  S.seen = true; persist();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register('sw.js').then(() => caches.open('plantracker-v1')).then(c => c.add(new Request(location.href.split('#')[0], { cache: 'reload' }))).catch(() => {});
+    if (!emb) siblingPack();
+  }
+}
+/* a planpack.json placed next to this page is picked up once */
+async function siblingPack() {
+  try {
+    const res = await fetch('planpack.json', { cache: 'no-cache' }); if (!res.ok) return;
+    const pack = await res.json();
+    if (!pack || pack.format !== 'plantracker-pack' || pack.id === S.autoPack) return;
+    if (realNotes().length && S.setId !== 'sample') return;
+    await installPack(pack); S.autoPack = pack.id; persistNow();
+    toast(`${S.setName}: ${plural(S.levels.length, 'plan')} ready. Pick one with the button at the top left.`, { ms: 8000 });
+  } catch (e) { /* no pack next to the page */ }
+}
+window.__pt = {
+  S, Sens, Cal, Rec, SV, V, IDB, tool, onMotion, onOrient, onStep, fwdHeading, parseLen, resizedSize, gridRef, gridDetail, placeTap, applyClaude,
+  setFix, alignSet, stepPx, bearing, setMode, readiness, openSheet, closeSheet, useSample, toggleTracking, switchLevel, installPack, mapByGrid,
+  recStart, recStop, onPhotos, openEditor, openSave, buildCopies, newPart, partNotes, partBytes, unsaved, noteById, renderStrip, persistNow, crc32,
+  get mode() { return mode; }, get tracking() { return tracking; }, set tracking(v) { tracking = v; updateUI(); renderStrip(); },
+  get plan() { return plan; }, get sheet() { return sheetId; }, set follow(v) { follow = v; }, redraw() { dirty(); scheduleUI(); }
+};
+boot();
+
+})();
+</script>
+</body>
+</html>
