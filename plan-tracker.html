@@ -430,7 +430,7 @@ textarea{display:block;width:100%;min-height:88px;margin-top:10px;padding:10px 1
 </div>
 
 <input type="file" id="file" accept="image/*,application/pdf,.pdf" hidden>
-<input type="file" id="pack" accept=".json,.planpack,application/json" hidden>
+<input type="file" id="pack" hidden>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
 <input type="file" id="lib" accept="image/*" multiple hidden>
 <input type="file" id="tagcam" accept="image/*" capture="environment" hidden>
@@ -442,7 +442,7 @@ const $ = s => document.querySelector(s);
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const btn = (c, x, fn) => { const b = el('button', c, x); b.type = 'button'; if (fn) b.onclick = fn; return b; };
 const cv = $('#plan'), ctx = cv.getContext('2d');
-const VERSION = '2.0', D2R = Math.PI / 180, R2D = 180 / Math.PI, FT = 0.3048, MB = 1048576;
+const VERSION = '2.1', D2R = Math.PI / 180, R2D = 180 / Math.PI, FT = 0.3048, MB = 1048576;
 const DISP = '"Barlow Semi Condensed",Barlow,-apple-system,system-ui,sans-serif';
 const n360 = a => ((a % 360) + 360) % 360;
 const adiff = (a, b) => ((b - a) % 360 + 540) % 360 - 180;
@@ -488,8 +488,13 @@ function packTrail(tr, max) {
 }
 const unpackTrail = a => Array.isArray(a) ? a.map(seg => seg.map(p => ({ x: p[0], y: p[1] }))) : [];
 function levelOut(l, max) { return { id: l.id, name: l.name, sub: l.sub || '', ppmY: l.ppmY || 0, w: l.w, h: l.h, src: l.src || null, sample: l.sample || 0, pxPerM: l.pxPerM || 0, grid: l.grid || null, cl: l.cl || null, fixes: (l.fixes || []).slice(-200), trail: packTrail(l.trail || [], max) }; }
+const TAB = uid(); let staleTab = false;
+try { localStorage.setItem(LS + '.tab', TAB); } catch (e) { /* storage blocked */ }
+function tabOwned() { try { const t = localStorage.getItem(LS + '.tab'); return !t || t === TAB; } catch (e) { return true; } }
 function persistNow() {
   clearTimeout(persist.t);
+  if (staleTab) return;
+  if (!tabOwned()) { goStale(); return; }
   try {
     syncLevel();
     const o = { v: 2 };
@@ -1960,7 +1965,7 @@ function ask(o) {
     $('#mT').textContent = o.title || ''; $('#mP').textContent = o.text || ''; $('#mP').hidden = !o.text;
     inp.hidden = !!o.noInput; inp.value = o.value || ''; inp.placeholder = o.placeholder || '';
     inp.inputMode = o.inputmode || 'text';
-    $('#mOk').textContent = o.ok || 'OK';
+    $('#mOk').textContent = o.ok || 'OK'; $('#mNo').hidden = !!o.noCancel;
     m.hidden = false;
     const done = v => { m.hidden = true; $('#mForm').onsubmit = null; $('#mNo').onclick = null; res(v); };
     $('#mForm').onsubmit = e => { e.preventDefault(); done(o.noInput ? true : inp.value); };
@@ -2104,10 +2109,20 @@ document.addEventListener('visibilitychange', () => {
     if (!resetting) { flushEdit(); persistNow(); }
   } else {
     Sens.lastT = 0; if (Sens.diffBefore != null) Sens.rebase = 1;
+    if (!resetting) persistNow();   // this tab is in front again: its state is the one to keep (or it finds it has been superseded)
     if (tracking) { keepAwake(true); toast('Welcome back. Steps taken with the screen off were not counted; tap Fix if the dot is off.', { ms: 6500 }); }
   }
 });
 addEventListener('pagehide', () => { if (!resetting) { flushEdit(); persistNow(); } });
+/* one live tab: a tab that has been superseded stops saving, so it cannot write old state over the newer tab's */
+function goStale() {
+  if (staleTab) return;
+  staleTab = true;
+  if (Rec.on) recStop();
+  tracking = false; keepAwake(false); updateUI(); renderStrip();
+  ask({ title: 'Plan tracker is open in another tab', text: 'Only one tab can track and save at a time. Close this tab, or carry on in this one.', ok: 'Use this tab', noInput: true, noCancel: true }).then(() => { resetting = true; location.reload(); });
+}
+addEventListener('storage', e => { if (e.key === LS + '.tab' && e.newValue && e.newValue !== TAB) goStale(); });
 addEventListener('resize', () => { measure(); });
 if (wideMQ.addEventListener) wideMQ.addEventListener('change', measure);
 if (window.ResizeObserver) new ResizeObserver(() => measure()).observe($('#dock'));
@@ -2400,9 +2415,11 @@ async function installPack(pack) {
 }
 $('#pack').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
-  closeSheet(); toast('Loading the plan pack…', { ms: 120000 });
+  closeSheet();
+  if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) { toast('That is the drawing PDF, which cannot be loaded directly. Pick the plan pack file from the Claude chat instead; its name ends in .planpack.json.', { ms: 12000 }); return; }
+  toast('Loading the plan pack…', { ms: 120000 });
   try {
-    const pack = JSON.parse(await f.text());
+    let pack; try { pack = JSON.parse(await f.text()); } catch (e) { throw new Error('it is not a plan pack file (the name ends in .planpack.json)'); }
     if (realNotes().length && S.setId !== 'sample' && pack.id !== S.setId && !(await ask({ title: 'Replace the plans on this phone?', text: 'Your notes stay in their parts and keep their coordinates, but they will no longer show on a drawing.', ok: 'Replace', noInput: true }))) { $('#toast').hidden = true; return; }
     await installPack(pack); S.autoPack = pack.id || S.autoPack; persistNow();
     toast(`${S.setName}: ${plural(S.levels.length, 'plan')} loaded. Pick one with the button at the top left.`, { ms: 7000 });
@@ -2557,9 +2574,48 @@ async function boot() {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker.register('sw.js').then(() => caches.open('plantracker-v1')).then(c => c.add(new Request(location.href.split('#')[0], { cache: 'reload' }))).catch(() => {});
-    if (!emb) siblingPack();
+    if (!emb && !/[#&]p=/.test(location.hash || '')) siblingPack();
   }
+  linkPack();
 }
+/* plans published encrypted beside this page: the link carries the key after the #, which is never sent to the server */
+function b64u(s) {
+  s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+  const bin = atob(s), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a;
+}
+let linkBusy = false;
+async function linkPack() {
+  const m = /[#&]p=([A-Za-z0-9._-]+)&k=([A-Za-z0-9_-]{20,})/.exec(location.hash || '');
+  if (!m || linkBusy) return false;
+  const tag = `link:${m[1]}:${m[2].slice(0, 8)}`;
+  if (S.autoPack === tag && S.setId && S.setId !== 'sample' && S.levels.length) return true;      // already on this phone
+  if (!(window.crypto && crypto.subtle)) { toast('This browser cannot open the protected plans. Use Safari with the https link.', { ms: 10000 }); return false; }
+  linkBusy = true; toast('Loading your plans…', { ms: 120000 });
+  try {
+    const res = await fetch(`packs/${m[1]}.bin`, { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`the plans were not found (${res.status})`);
+    let buf; const total = +res.headers.get('content-length') || 0;
+    if (res.body && res.body.getReader) {
+      const rd = res.body.getReader(), parts = []; let got = 0, last = 0;
+      for (;;) {
+        const { done, value } = await rd.read(); if (done) break;
+        parts.push(value); got += value.length;
+        if (Date.now() - last > 400) { last = Date.now(); toast(total ? `Loading your plans… ${Math.min(99, Math.round(got / total * 100))}%` : `Loading your plans… ${(got / 1048576).toFixed(1)} MB`, { ms: 120000 }); }
+      }
+      buf = new Uint8Array(got); let o = 0; for (const c of parts) { buf.set(c, o); o += c.length; }
+    } else buf = new Uint8Array(await res.arrayBuffer());
+    toast('Opening your plans…', { ms: 120000 });
+    const key = await crypto.subtle.importKey('raw', b64u(m[2]), 'AES-GCM', false, ['decrypt']);
+    let plain; try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, key, buf.slice(12)); } catch (e) { throw new Error('the link is incomplete; copy it again from the chat'); }
+    const pack = JSON.parse(new TextDecoder().decode(plain));
+    if (realNotes().length && S.setId && S.setId !== 'sample' && pack.id !== S.setId) { toast('The plans from the link were not loaded: this phone already has notes on other plans.', { ms: 10000 }); return false; }
+    await installPack(pack); S.autoPack = tag; persistNow();
+    toast(`${S.setName}: ${plural(S.levels.length, 'plan')} loaded. Pick one with the button at the top left.`, { ms: 8000 });
+    return true;
+  } catch (e) { toast('Your plans could not be loaded: ' + ((e && e.message) || e), { ms: 12000 }); return false; }
+  finally { linkBusy = false; }
+}
+addEventListener('hashchange', () => { linkPack(); });
 /* a planpack.json placed next to this page is picked up once */
 async function siblingPack() {
   try {
@@ -2574,7 +2630,7 @@ async function siblingPack() {
 window.__pt = {
   S, Sens, Cal, Rec, SV, V, IDB, tool, onMotion, onOrient, onStep, fwdHeading, parseLen, resizedSize, gridRef, gridDetail, placeTap, applyClaude,
   setFix, alignSet, stepPx, bearing, setMode, readiness, openSheet, closeSheet, useSample, toggleTracking, switchLevel, installPack, mapByGrid,
-  recStart, recStop, onPhotos, openEditor, openSave, buildCopies, newPart, partNotes, partBytes, unsaved, noteById, renderStrip, persistNow, crc32,
+  linkPack, recStart, recStop, onPhotos, openEditor, openSave, buildCopies, newPart, partNotes, partBytes, unsaved, noteById, renderStrip, persistNow, crc32,
   get mode() { return mode; }, get tracking() { return tracking; }, set tracking(v) { tracking = v; updateUI(); renderStrip(); },
   get plan() { return plan; }, get sheet() { return sheetId; }, set follow(v) { follow = v; }, redraw() { dirty(); scheduleUI(); }
 };
