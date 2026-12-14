@@ -207,6 +207,34 @@ textarea{display:block;width:100%;min-height:88px;margin-top:10px;padding:10px 1
 .lvrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
 .lvrow:first-child{border-top:0}
 .lvrow b{flex:1;font-weight:600}
+/* hands-free: a green ring that breathes with the sound the phone hears */
+.micb{position:relative}
+.micb.live{box-shadow:0 0 0 calc(3px + var(--lv,0) * 13px) rgba(63,214,138,.4),0 6px 18px rgba(0,0,0,.45);transition:box-shadow .1s linear}
+.micb.live::after{content:"";position:absolute;top:5px;right:5px;width:13px;height:13px;border-radius:50%;background:var(--ok);border:2px solid var(--bg)}
+#strip.info{border-color:var(--blue)}
+
+/* camera inside the page */
+#camv{position:fixed;inset:0;z-index:12;display:flex;flex-direction:column;background:#000;color:#fff}
+#camVid{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
+.camtop{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:8px;padding:calc(var(--sat) + 10px) max(12px,var(--sar)) 16px max(12px,var(--sal));background:linear-gradient(rgba(0,0,0,.7),rgba(0,0,0,0))}
+.camloc{flex:1;padding:6px 12px;border-radius:12px;background:rgba(0,0,0,.5)}
+.camloc b{display:block;font:700 20px/1.15 var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.camloc span{display:block;font-size:13px;color:#cfd5dc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.camtx{flex:none;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.5);font-weight:600;font-size:15px;color:#fff}
+.camtx.done{justify-self:end;min-width:92px;background:var(--sign);border-color:var(--sign);color:var(--signink);font:700 19px/1 var(--disp)}
+#camTorch{background:rgba(0,0,0,.5);border-color:rgba(255,255,255,.28);color:#fff}
+#camTorch.on{background:var(--sign);border-color:var(--sign);color:var(--signink)}
+#camMsg{position:absolute;left:max(16px,var(--sal));right:max(16px,var(--sar));top:40%;margin:0;padding:16px;border-radius:16px;background:var(--panel);border:1px solid var(--line);font-size:15px;line-height:1.4;color:var(--ink)}
+#camFlash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .3s}
+#camFlash.on{opacity:.75;transition:none}
+.cambar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding:14px max(16px,var(--sar)) calc(var(--sab) + 16px) max(16px,var(--sal));background:#000}
+.shutter{grid-column:2;width:80px;height:80px;padding:5px;border-radius:50%;border:4px solid #fff;background:none}
+.shutter i{display:block;width:100%;height:100%;border-radius:50%;background:#fff;transition:transform .08s}
+.shutter:active i{transform:scale(.88)}
+.camthumb{grid-column:1;justify-self:start;display:flex;align-items:center;gap:8px;padding:0;border:0;background:none;text-align:left;color:#fff}
+.camthumb img{flex:none;width:54px;height:54px;border-radius:10px;object-fit:cover;border:2px solid #fff}
+.camthumb em{font-style:normal;font-size:13px;line-height:1.25;color:#cfd5dc}
+.cambar .done{grid-column:3}
 @media (prefers-reduced-motion:reduce){.pill.on i,.micb.rec,.dot{animation:none}.sheet{transition:none}}
 @media (min-width:900px){
 #dock{left:max(16px,var(--sal));right:auto;bottom:16px;width:470px;border:1px solid var(--line);border-radius:20px}
@@ -296,6 +324,8 @@ textarea{display:block;width:100%;min-height:88px;margin-top:10px;padding:10px 1
       <div class="field"><label for="stride">Stride</label><input id="stride" inputmode="decimal" autocomplete="off"><span id="strideU">ft</span></div>
       <label class="tog"><input type="checkbox" id="tAdapt"><span>Adjust stride to walking pace</span></label>
       <label class="tog"><input type="checkbox" id="tLearn"><span>Learn from my fixes (tunes heading and stride)</span></label>
+      <label class="tog"><input type="checkbox" id="tSnap"><span>Fix lands on the nearest column</span></label>
+      <p class="hint" id="gateInfo"></p>
     </div>
 
     <div class="card">
@@ -308,6 +338,11 @@ textarea{display:block;width:100%;min-height:88px;margin-top:10px;padding:10px 1
     <div class="card">
       <h3>Voice notes and photos</h3>
       <p>Recordings and photos are stored on this phone the moment you make them. Save a copy to Files now and then as a second safety.</p>
+      <div class="field"><label>Voice</label><div class="seg" id="segVoice"><button type="button" data-v="auto">Hands-free</button><button type="button" data-v="tap">Tap to record</button></div></div>
+      <p class="hint" id="voiceHint"></p>
+      <div class="field" id="fVad"><label for="vad">Starts at</label><input type="range" id="vad" min="6" max="20" step="1"><span id="vadV"></span></div>
+      <div class="field"><label>Camera</label><div class="seg" id="segCam"><button type="button" data-v="app">In this page</button><button type="button" data-v="native">iPhone camera</button></div></div>
+      <p class="hint" id="camHint"></p>
       <div class="field"><label>Photo size</label><div class="seg" id="segPhoto"><button type="button" data-v="1600">Standard</button><button type="button" data-v="2400">Large</button></div></div>
       <p class="hint" id="stor"></p>
     </div>
@@ -339,8 +374,9 @@ textarea{display:block;width:100%;min-height:88px;margin-top:10px;padding:10px 1
     <div class="card">
       <h3>How it works</h3>
       <p>The dot moves one stride for each step the phone feels, in the direction the top of the phone points. GPS is not used; it does not work indoors.</p>
+      <p>Only a walking rhythm moves the dot: three or more even steps. Lifting the phone to shoot, tapping it or turning it in your hand is ignored, so the dot stays put while you stand and work.</p>
       <p>Expect an error of 3 to 5% of the distance walked, about ±4 ft after 100 ft. Each Fix brings it back to zero. A note is pinned where the dot was when you started talking; move it by tapping the plan if the dot had drifted.</p>
-      <p>Keep this page open in Safari with the screen on. Steps are not counted and recording stops while the phone is locked or another app is in front.</p>
+      <p>Keep this page open in Safari with the screen on. Steps are not counted and the microphone stops while the phone is locked or another app is in front, including the iPhone camera app. Use the camera in this page to keep tracking.</p>
       <p class="hint" id="ver"></p>
       <div class="row" style="margin-top:12px"><button type="button" class="btn danger" data-act="reset">Erase everything on this phone</button></div>
     </div>
@@ -420,6 +456,22 @@ textarea{display:block;width:100%;min-height:88px;margin-top:10px;padding:10px 1
   <div class="row"><button type="button" class="btn danger" data-act="vdel">Delete</button><button type="button" class="btn" id="vShare" data-act="vshare" hidden>Save to Photos</button><button type="button" class="btn" data-act="vclose">Close</button></div>
 </div>
 
+<div id="camv" hidden>
+  <video id="camVid" playsinline muted autoplay></video>
+  <div class="camtop">
+    <div class="camloc"><b id="camLoc">—</b><span id="camSub"></span></div>
+    <button type="button" class="camtx" id="camNative">iPhone camera</button>
+    <button type="button" class="mb" id="camTorch" aria-label="Light" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2.5L5.5 13.5h5.5l-1 8 7.5-11h-5.5z"/></svg></button>
+  </div>
+  <p id="camMsg" hidden></p>
+  <div id="camFlash"></div>
+  <div class="cambar">
+    <button type="button" class="camthumb" id="camThumb" hidden><img alt=""><em></em></button>
+    <button type="button" class="shutter" id="camShot" aria-label="Take a photo"><i></i></button>
+    <button type="button" class="camtx done" id="camDone">Done</button>
+  </div>
+</div>
+
 <div id="modal" hidden>
   <form class="mcard" id="mForm">
     <h3 id="mT"></h3>
@@ -442,7 +494,7 @@ const $ = s => document.querySelector(s);
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const btn = (c, x, fn) => { const b = el('button', c, x); b.type = 'button'; if (fn) b.onclick = fn; return b; };
 const cv = $('#plan'), ctx = cv.getContext('2d');
-const VERSION = '2.1', D2R = Math.PI / 180, R2D = 180 / Math.PI, FT = 0.3048, MB = 1048576;
+const VERSION = '2.2', D2R = Math.PI / 180, R2D = 180 / Math.PI, FT = 0.3048, MB = 1048576;
 const DISP = '"Barlow Semi Condensed",Barlow,-apple-system,system-ui,sans-serif';
 const n360 = a => ((a % 360) + 360) % 360;
 const adiff = (a, b) => ((b - a) % 360 + 540) % 360 - 180;
@@ -470,9 +522,11 @@ const S = {
   setId: null, setName: '', levels: [], cur: null, autoPack: null,
   pxPerM: 0, grid: null, cl: null, trail: [], fixes: [],
   pos: null, lastFix: null, steps: 0, lastBearing: null, demo: false, seen: false, calAt: 0, wasTracking: false,
-  notes: [], parts: [], part: null, seq: 0, snooze: 0
+  notes: [], parts: [], part: null, seq: 0, snooze: 0,
+  voiceMode: 'auto', camMode: 'app', vadDb: 10, snapCol: true, strideCalM: 0, headChk: 0, diag: {}
 };
-const PKEYS = ['unit', 'strideM', 'strideP', 'ampRef', 'adaptive', 'learn', 'src', 'off', 'northAngle', 'compNorth', 'decl', 'sens', 'model', 'showGrid', 'headingUp', 'photoMax', 'setId', 'setName', 'cur', 'autoPack', 'pos', 'lastFix', 'steps', 'lastBearing', 'demo', 'seen', 'calAt', 'wasTracking', 'parts', 'part', 'seq', 'snooze'];
+const PKEYS = ['unit', 'strideM', 'strideP', 'ampRef', 'adaptive', 'learn', 'src', 'off', 'northAngle', 'compNorth', 'decl', 'sens', 'model', 'showGrid', 'headingUp', 'photoMax', 'setId', 'setName', 'cur', 'autoPack', 'pos', 'lastFix', 'steps', 'lastBearing', 'demo', 'seen', 'calAt', 'wasTracking', 'parts', 'part', 'seq', 'snooze',
+  'voiceMode', 'camMode', 'vadDb', 'snapCol', 'strideCalM', 'headChk', 'diag'];
 const LV = ['pxPerM', 'grid', 'cl', 'trail', 'fixes'];
 let plan = null, key = '', tracking = false, follow = false, mode = null, sheetId = null, uiDue = false, undoSnap = null, fixCtx = null;
 const tool = { A: null, B: null };
@@ -690,10 +744,9 @@ function clipEnd(P, Q, L, R, T, B, tmin, tmax) {
 const Sens = {
   on: false, gotMotion: false, gotOrient: false, lastT: 0, lp: 0, base: 0, g: [0, 0, 0],
   st: 0, peak: 0, trough: 0, stT: 0, lastStep: 0,
-  gyroH: null, gyroS: null, compH: null, compS: null, compAcc: -1,
+  gyroH: null, gyroS: null, compH: null, compS: null, compAcc: -1, beta: null, gamma: null,
   accG: [0, 0, 0], accC: [0, 0, 0], accT: 0, recent: [], lastUI: 0,
-  tr: new Float32Array(300), tk: new Uint8Array(300), ti: 0,
-  diffBefore: null, rebase: 0
+  tr: new Float32Array(300), tk: new Uint8Array(300), ti: 0
 };
 let sensP = null, wakeLock = null;
 function ensureSensors() {
@@ -722,12 +775,33 @@ async function keepAwake(on) {
     if (!on && wakeLock) { const w = wakeLock; wakeLock = null; await w.release(); }
   } catch (e) { /* not supported */ }
 }
+
+/* ---------- step gate ----------
+   Only a walking rhythm moves the dot. Lifting the phone to shoot the soffit, tapping a button, or coming back from
+   the camera makes single jolts that the old detector counted as steps; those are now ignored. */
+const Gate = { hold: 0, busy: 0, rot: 0, pend: [], last: 0, walk: false, dirty: true, headLearn: false };   // dirty: no clean walk since the last fix
+const DIAGK = ['raw', 'counted', 'handling', 'held', 'lone', 'edge', 'bridged', 'unchecked', 'clips', 'dropped'];
+function diag() { if (!S.diag || typeof S.diag !== 'object') S.diag = {}; for (const k of DIAGK) if (!(S.diag[k] >= 0)) S.diag[k] = 0; return S.diag; }
+function holdSteps(ms, why) {
+  const until = performance.now() + ms;
+  if (until > Gate.hold) Gate.hold = until;
+  Gate.pend.length = 0; Gate.walk = false; Gate.last = 0;
+  Sens.st = 0; Sens.base = Sens.lp;                    // restart the step filter so the jolt cannot finish a step
+  if (why) Gate.dirty = true;                          // a fix after this should not tune stride or heading
+}
+const PITCH_BUSY = 110, ROLL_BUSY = 160;               // deg/s: raising or turning the phone, not walking
 function onMotion(e) {
   const ag = e.accelerationIncludingGravity; if (!ag || ag.x == null) return;
   const t = e.timeStamp > 0 ? e.timeStamp : performance.now();
   let dt = Sens.lastT ? (t - Sens.lastT) / 1000 : 1 / 60;
   if (!(dt > 0) || dt > 0.25) dt = 1 / 60;
   Sens.lastT = t; Sens.gotMotion = true;
+  const rr = e.rotationRate;
+  if (rr && (rr.beta != null || rr.gamma != null)) {
+    const pr = Math.abs(rr.beta || 0), ro = Math.abs(rr.gamma || 0);
+    Gate.rot = Math.max(pr, Gate.rot * Math.exp(-dt / 0.3));
+    if (pr > PITCH_BUSY || ro > ROLL_BUSY) Gate.busy = t + 650;
+  }
   const a = e.acceleration; let v;
   if (a && a.x != null && a.y != null && a.z != null) {
     const gx = ag.x - a.x, gy = ag.y - a.y, gz = ag.z - a.z, gn = hyp(gx, gy, gz) || 1;
@@ -756,10 +830,35 @@ function detect(s, t) {
     if (s < Sens.trough) Sens.trough = s;
     if (s > -T * 0.12 || t - Sens.stT > 2000) {
       Sens.st = 0;
-      if (t - Sens.lastStep > 270) { Sens.lastStep = t; onStep(Sens.peak - Sens.trough, t); return true; }
+      if (t - Sens.lastStep > 300) { Sens.lastStep = t; return rawStep(Sens.peak - Sens.trough, t); }
     }
   }
   return false;
+}
+/* a candidate step counts once it is part of a walk: three in a row, 0.3-1.4 s apart and evenly spaced;
+   after that every step within 1.5 s of the last one counts at once */
+function rawStep(amp, t) {
+  const D = diag(); D.raw++;
+  const hg = takeMean(Sens.accG), hc = takeMean(Sens.accC); Sens.accT = performance.now();
+  if (performance.now() < Gate.hold) { D.held++; Gate.pend.length = 0; Gate.walk = false; return false; }
+  if (t < Gate.busy) { D.handling++; Gate.pend.length = 0; Gate.walk = false; return false; }
+  const st = { amp, t, hg, hc }, gap = Gate.last ? t - Gate.last : Infinity; Gate.last = t;
+  if (Gate.walk && gap <= 1500) { emitStep(st); return true; }
+  if (gap > 1500) { D.lone += Gate.pend.length; Gate.pend = [st]; Gate.walk = false; return false; }
+  const p = Gate.pend; p.push(st);
+  while (p.length >= 3) {
+    const i1 = p[p.length - 2].t - p[p.length - 3].t, i2 = p[p.length - 1].t - p[p.length - 2].t;
+    if (i1 >= 300 && i1 <= 1400 && i2 >= 300 && i2 <= 1400 && i2 / i1 > 0.6 && i2 / i1 < 1.67) {
+      Gate.walk = true; const go = p.splice(0); for (const q of go) emitStep(q); return true;
+    }
+    p.shift(); D.lone++;
+  }
+  return false;
+}
+/* while the heading is being checked after a hidden page, steps wait and are walked once it is settled */
+function emitStep(st) {
+  if (Bridge.on && mode !== 'calWalk') { if (Bridge.q.length < 80) Bridge.q.push(st); scheduleUI(); return; }
+  onStep(st);
 }
 /* heading of the direction the phone faces: blend of the screen-up axis and the back axis, weighted by tilt */
 function fwdHeading(al, be, ga, sa) {
@@ -770,7 +869,8 @@ function fwdHeading(al, be, ga, sa) {
   const Z = [cA * sG + sA * sB * cG, sA * sG - cA * sB * cG, cB * cG];
   const q = (sa || 0) * D2R, su = Math.sin(q), cu = Math.cos(q);
   const U = [su * X[0] + cu * Y[0], su * X[1] + cu * Y[1], su * X[2] + cu * Y[2]];
-  const w = Math.sqrt(Math.max(0, 1 - U[2] * U[2]));
+  // screen facing down (tilted back past upright to shoot a soffit): the top of the phone points back at you, so it is flipped
+  const w = Math.sqrt(Math.max(0, 1 - U[2] * U[2])) * (Z[2] < 0 ? -1 : 1);
   const vx = w * U[0] - U[2] * Z[0], vy = w * U[1] - U[2] * Z[1];
   if (hyp(vx, vy) < 0.15) return null;
   return n360(Math.atan2(vx, vy) * R2D);
@@ -783,9 +883,47 @@ const smoothH = (prev, h, k) => prev == null ? h : n360(prev + adiff(prev, h) * 
 const addH = (a, h) => { a[0] += Math.sin(h * D2R); a[1] += Math.cos(h * D2R); a[2]++; };
 function takeMean(a) { if (!a[2]) return null; const m = n360(Math.atan2(a[0], a[1]) * R2D); a[0] = a[1] = a[2] = 0; return m; }
 function resetHeadingAcc() { Sens.accG = [0, 0, 0]; Sens.accC = [0, 0, 0]; Sens.accT = performance.now(); }
+
+/* ---------- heading across a hidden page ----------
+   The iPhone camera app, the lock screen or a call hide the page, and iOS may restart the gyroscope's zero meanwhile.
+   The fix compares gyro and compass before and after, but only once the phone is back in the same pose: the compass
+   is bent by the garage's steel, yet that error is the same at the same spot and pose, so the difference still holds. */
+const Bridge = { on: false, at: 0, h0: null, c0: null, b0: null, g0: null, until: 0, n: 0, q: [], away: 0 };
+function sensHidden() {
+  Object.assign(Bridge, { on: false, at: performance.now(), h0: Sens.gyroS, c0: Sens.compS, b0: Sens.beta, g0: Sens.gamma, n: 0 });
+  Gate.dirty = true;
+}
+function sensShown() {
+  holdSteps(1500, 'shown'); Sens.lastT = 0; Sens.gyroS = null; Sens.compS = null;
+  const away = performance.now() - Bridge.at;
+  if (!tracking || S.src !== 'gyro' || S.off.gyro == null) return;
+  Gate.headLearn = true;                   // the next clean stretch between two fixes may correct direction further than usual
+  if (Bridge.h0 != null && Bridge.c0 != null && Bridge.b0 != null && away < 10 * 60000) {
+    Object.assign(Bridge, { on: true, until: performance.now() + 25000, n: 0, q: [], away });
+  } else { S.headChk = Date.now(); diag().unchecked++; }
+  renderStrip();
+}
+function bridgeEnd(r) {
+  Bridge.on = false;
+  if (r == null) { S.headChk = Date.now(); diag().unchecked++; }
+  else {
+    if (Math.abs(r) >= 12) { S.off.gyro = n360(S.off.gyro + r); diag().bridged++; }
+    S.headChk = Bridge.away > 60000 ? Date.now() : 0;   // away for a minute or more: you may have walked, so ask for a Fix
+  }
+  const q = Bridge.q.splice(0); for (const st of q) onStep(st);
+  dirty(); scheduleUI(); renderStrip(); persist();
+}
+function bridgeStep(e) {
+  if (performance.now() > Bridge.until) { bridgeEnd(null); return; }
+  if (Sens.gyroS == null || Sens.compS == null || e.beta == null) return;
+  if (Math.abs(adiff(Bridge.b0, e.beta)) > 15 || Math.abs(adiff(Bridge.g0 || 0, e.gamma || 0)) > 18 || Sens.compAcc > 35) { Bridge.n = 0; return; }
+  if (++Bridge.n < 24) return;                          // about half a second in the same pose
+  bridgeEnd(adiff(adiff(Bridge.h0, Bridge.c0), adiff(Sens.gyroS, Sens.compS)));
+}
 function onOrient(e) {
   const now = performance.now();
   if (now - Sens.accT > 1200) resetHeadingAcc(); // a step uses at most the last ~1 s of heading
+  if (e.beta != null) { Sens.beta = e.beta; Sens.gamma = e.gamma || 0; }
   if (e.alpha != null) {
     const h = fwdHeading(e.alpha, e.beta || 0, e.gamma || 0, screenAngle());
     if (h != null) { Sens.gyroH = h; Sens.gyroS = smoothH(Sens.gyroS, h, 0.3); addH(Sens.accG, h); Sens.gotOrient = true; }
@@ -796,12 +934,7 @@ function onOrient(e) {
   if (hc != null) { Sens.compH = hc; Sens.compS = smoothH(Sens.compS, hc, 0.2); addH(Sens.accC, hc); }
   Sens.recent.push([now, Sens.gyroH, Sens.compH]);
   while (Sens.recent.length && now - Sens.recent[0][0] > 2500) Sens.recent.shift();
-  if (Sens.rebase && Sens.gyroH != null && Sens.compH != null && ++Sens.rebase > 15) {
-    // the gyroscope's zero can move while the page is hidden; carry the alignment over using the compass
-    const d = adiff(Sens.gyroH, Sens.compH);
-    if (Sens.diffBefore != null && S.off.gyro != null) { const r = adiff(Sens.diffBefore, d); if (Math.abs(r) > 5) S.off.gyro = n360(S.off.gyro + r); }
-    Sens.rebase = 0;
-  }
+  if (Bridge.on) bridgeStep(e);
   if (now - Sens.lastUI > 80) { Sens.lastUI = now; dirty(); scheduleUI(); }
 }
 function recentMean(which, ms) {
@@ -821,11 +954,9 @@ function stepPx(amp) {
 }
 function syncStride() { if (S.strideP > 0 && S.pxPerM > 0) S.strideM = S.strideP / S.pxPerM; }
 function setScale(ppm) { const l = curLevel(); if (l && l.ppmY && S.pxPerM > 0) l.ppmY *= ppm / S.pxPerM; S.pxPerM = ppm; syncStride(); }
-function onStep(amp, t) {
-  S.steps++;
-  const hg = takeMean(Sens.accG), hc = takeMean(Sens.accC);
-  Sens.accT = performance.now();
-  const g = hg != null ? hg : Sens.gyroS, cp = hc != null ? hc : Sens.compS;
+function onStep(st) {
+  S.steps++; diag().counted++;
+  const amp = st.amp, g = st.hg != null ? st.hg : Sens.gyroS, cp = st.hc != null ? st.hc : Sens.compS;
   if (mode === 'calWalk') {
     Cal.n++; Cal.amp += amp; if (g != null) addH(Cal.g, g); if (cp != null) addH(Cal.c, cp);
     updateBanner(); scheduleUI(); return;
@@ -836,8 +967,26 @@ function onStep(amp, t) {
   const b = n360(h + off), br = b * D2R, dx = L * Math.sin(br), dy = -L * Math.cos(br);
   S.pos.x += dx; S.pos.y += dy; S.lastBearing = b;
   if (S.lastFix) { S.lastFix.est[0] += dx; S.lastFix.est[1] += dy; S.lastFix.path += L; S.lastFix.n++; }
+  if (clampToPlan()) Gate.dirty = true;
   addTrail(S.pos); dirty(); scheduleUI(); persist();
   if (!wakeLock && S.steps % 20 === 0) keepAwake(true);
+}
+/* the dot cannot leave the garage: the outer grid lines plus a 2 m margin */
+function planBounds() {
+  const g = S.grid, m = S.pxPerM ? 2 * S.pxPerM : 30;
+  if (g && g.v.length > 1 && g.h.length > 1) {
+    const xs = g.v.map(l => l.p), ys = g.h.map(l => l.p);
+    return { x0: Math.min(...xs) - m, x1: Math.max(...xs) + m, y0: Math.min(...ys) - m, y1: Math.max(...ys) + m };
+  }
+  return plan ? { x0: 0, y0: 0, x1: plan.w, y1: plan.h } : null;
+}
+function clampToPlan() {
+  const b = planBounds(); if (!b || !S.pos) return false;
+  const x = clamp(S.pos.x, b.x0, b.x1), y = clamp(S.pos.y, b.y0, b.y1);
+  if (x === S.pos.x && y === S.pos.y) return false;
+  S.pos.x = x; S.pos.y = y; diag().edge++;
+  if (clampToPlan.t == null || performance.now() - clampToPlan.t > 90000) { clampToPlan.t = performance.now(); toast('The dot reached the edge of the garage, so tracking is off. Tap Fix at the next column.', { ms: 6500 }); }
+  return true;
 }
 function addTrail(p) {
   let seg = S.trail[S.trail.length - 1];
@@ -851,7 +1000,7 @@ function addTrail(p) {
 }
 function driftM() {
   const F = S.lastFix; if (!F || !S.pxPerM) return null;
-  return 0.6 + (S.src === 'gyro' ? 0.04 : 0.06) * F.path / S.pxPerM;
+  return 0.6 + (S.src === 'gyro' ? 0.04 : 0.06) * F.path / S.pxPerM + (S.headChk ? 3 : 0);
 }
 function driftPx() {
   const F = S.lastFix; if (!F) return 0;
@@ -872,18 +1021,23 @@ function doUndo() {
   S.trail.length = Math.min(S.trail.length, u.tl); S.fixes.length = Math.min(S.fixes.length, u.fl);
   dirty(); scheduleUI(); renderSetup(); updateUI(); renderStrip(); persist(); toast('Undone');
 }
-/* a fix tells us where we really are; the gap to the dead-reckoned path tunes heading and stride */
+/* a fix tells us where we really are; the gap to the dead-reckoned path tunes heading and stride,
+   but only after a clean walk: no photos, camera trips, edge stops or hidden page since the last fix */
 function learnFrom(p) {
   const F = S.lastFix, E = F.est, T = [p.x - F.x, p.y - F.y];
-  const le = hyp(E[0], E[1]), lt = hyp(T[0], T[1]);
-  const minPx = S.pxPerM ? 6 * S.pxPerM : 8 * stepPx(0);
-  if (!minPx || le < minPx || lt < minPx * 0.5 || le / Math.max(F.path, 1e-6) < 0.45) return '';
-  const dAng = adiff(bearingOf(E[0], E[1]), bearingOf(T[0], T[1])), ratio = lt / le;
-  if (Math.abs(dAng) > 35 || ratio < 0.6 || ratio > 1.6) return '';
-  const dA = clamp(dAng * 0.5, -15, 15), sc = clamp(1 + (ratio - 1) * 0.5, 0.8, 1.25);
+  if (Gate.dirty || !S.pxPerM) return '';
+  const le = hyp(E[0], E[1]), lt = hyp(T[0], T[1]), minPx = 9 * S.pxPerM;
+  if (le < minPx || lt < minPx || le / Math.max(F.path, 1e-6) < 0.6) return '';
+  const dAng = adiff(bearingOf(E[0], E[1]), bearingOf(T[0], T[1])), ratio = lt / le, wide = Gate.headLearn;
+  if (Math.abs(dAng) > (wide ? 40 : 25) || ratio < 0.75 || ratio > 1.33) return '';
+  Gate.headLearn = false;
+  const dA = wide ? clamp(dAng * 0.8, -30, 30) : clamp(dAng * 0.5, -10, 10), sc = clamp(1 + (ratio - 1) * 0.5, 0.88, 1.12);
   S.off[S.src] = n360(S.off[S.src] + dA);
-  if (S.strideP) { S.strideP *= sc; syncStride(); } else S.strideM *= sc;
-  return `Fixed. Tuned heading ${dA >= 0 ? '+' : ''}${dA.toFixed(1)}° and stride ${sc >= 1 ? '+' : ''}${Math.round((sc - 1) * 100)}%`;
+  // stride stays within 15% of the calibration walk, so a bad stretch cannot shrink it step by step
+  const cm = S.strideCalM > 0 ? S.strideCalM : 0, lo = cm ? cm * 0.85 : 0.55, hi = cm ? cm * 1.15 : 1.0;
+  const m0 = (S.strideP > 0 ? S.strideP / S.pxPerM : S.strideM), m1 = clamp(m0 * sc, lo, hi);
+  if (S.strideP) { S.strideP = m1 * S.pxPerM; syncStride(); } else S.strideM = m1;
+  return `tuned heading ${dA >= 0 ? '+' : ''}${dA.toFixed(1)}° and stride ${m1 >= m0 ? '+' : ''}${Math.round((m1 / m0 - 1) * 100)}%`;
 }
 function setFix(p, o = {}) {
   undoSnap = snap();
@@ -895,10 +1049,19 @@ function setFix(p, o = {}) {
   S.fixes.push(prev && hyp(prev.x - p.x, prev.y - p.y) > 1 ? { x: p.x, y: p.y, fx: prev.x, fy: prev.y } : { x: p.x, y: p.y });
   S.trail.push([{ x: p.x, y: p.y }]);
   S.lastFix = { x: p.x, y: p.y, est: [0, 0], path: 0, n: 0 };
+  Gate.dirty = false; S.headChk = 0;
   resetHeadingAcc();
   if (!follow && tracking) follow = true;
   dirty(); scheduleUI(); renderSetup(); updateUI(); renderStrip(); persist();
-  toast(o.msg || msg || 'Position fixed', undoSnap ? { undo: true } : {});
+  toast((o.msg || 'Position fixed').replace(/\.$/, '') + (msg ? `; ${msg}` : '') + '.', undoSnap ? { undo: true } : {});
+}
+/* Fix lands on the column when the tap is within about 5 ft of a grid intersection */
+function snapCol(p) {
+  const g = S.grid; if (!S.snapCol || !g || !g.v.length || !g.h.length) return { p, at: '' };
+  let best = null;
+  for (const a of g.v) for (const b of g.h) { const d = hyp(a.p - p.x, b.p - p.y); if (!best || d < best.d) best = { d, x: a.p, y: b.p, at: `${a.label} / ${b.label}` }; }
+  const lim = S.pxPerM ? clamp(26 / V.s, 1.2 * S.pxPerM, 2.4 * S.pxPerM) : 26 / V.s;   // a finger's width, 4 to 8 ft
+  return best && best.d <= lim ? { p: { x: best.x, y: best.y }, at: best.at } : { p, at: '' };
 }
 function gridRef(p, g = S.grid, ppm = S.pxPerM) {
   if (!g || (!g.v.length && !g.h.length)) return null;
@@ -929,7 +1092,7 @@ const TAPMODES = new Set(['fix', 'scaleA', 'scaleB', 'calA', 'calB', 'alignA', '
 const MODES = {
   fix: {
     t: () => fixCtx ? `Tap where you are on ${fixCtx.name}` : 'Tap where you are standing',
-    s: () => fixCtx && fixCtx.keep ? 'Or keep the grid position you had on the last level.' : 'Press and hold to aim with the magnifier.',
+    s: () => fixCtx && fixCtx.keep ? 'Or keep the grid position you had on the last level.' : S.grid && S.snapCol ? 'Tap near a column and the dot lands on it. Press and hold to aim.' : 'Press and hold to aim with the magnifier.',
     alt: () => fixCtx ? (fixCtx.keep ? 'Keep' : null) : (S.grid && key) ? 'Column tag photo' : null
   },
   scaleA: { t: 'Scale: tap the first point of a known distance', s: 'Two grid lines with a dimension between them work well.' },
@@ -970,7 +1133,7 @@ $('#bAlt').onclick = () => {
 };
 function placeTap(p) {
   switch (mode) {
-    case 'fix': endMode(); setFix(p); break;
+    case 'fix': { endMode(); const s = snapCol(p); setFix(s.p, s.at ? { msg: `Fixed at ${s.at}` } : {}); break; }
     case 'scaleA': tool.A = p; setMode('scaleB'); break;
     case 'scaleB': tool.B = p; dirty(); scaleFinish(); break;
     case 'calA': calStart(p); break;
@@ -996,6 +1159,7 @@ function calFinish(B) {
   const cm = Cal.c[2] ? n360(Math.atan2(Cal.c[0], Cal.c[1]) * R2D) : null, brg = bearing(A, B);
   const before = snap();
   S.strideP = dpx / n; S.ampRef = Cal.amp / n; syncStride();
+  S.strideCalM = S.pxPerM > 0 ? S.strideP / S.pxPerM : 0; Gate.headLearn = false; S.headChk = 0;
   if (gm != null) S.off.gyro = n360(brg - gm);
   if (cm != null) { S.off.compass = n360(brg - cm); S.compNorth = false; }
   S.calAt = Date.now(); S.pos = null; S.lastFix = null;
@@ -1014,7 +1178,8 @@ function alignSet() {
   if (g != null) S.off.gyro = n360(brg - g);
   if (c != null) { S.off.compass = n360(brg - c); S.compNorth = false; }
   if (S.lastFix) Object.assign(S.lastFix, { est: [0, 0], path: 0, n: 0 });
-  endMode(); renderSetup(); persist(); dirty();
+  Gate.headLearn = false; S.headChk = 0;
+  endMode(); renderSetup(); persist(); dirty(); renderStrip();
   toast(stepPx(0) > 0 ? 'Direction set.' : 'Direction set. Set the scale or do a calibration walk so steps have a length.');
 }
 function northFinish() {
@@ -1141,10 +1306,11 @@ function readiness() {
 }
 function toggleTracking() {
   if (tracking) {
-    tracking = false; S.wasTracking = false; keepAwake(Rec.on);
+    tracking = false; S.wasTracking = false; Gate.dirty = true; keepAwake(Rec.on || HF.on);
     updateUI(); renderSetup(); renderStrip(); persist(); toast('Paused. Your position is kept.'); return;
   }
   const sp = ensureSensors(), r = readiness();
+  if (r.all && S.voiceMode === 'auto' && !HF.want) hfStart(true);   // opened inside the tap: iOS only allows the microphone from one
   if (mode) endMode();
   if (!r.all) {
     closeSheet();
@@ -1157,7 +1323,7 @@ function toggleTracking() {
     tracking = true; S.wasTracking = true; follow = true; workZoom(); resetHeadingAcc(); keepAwake(true); closeSheet();
     if (!S.lastFix) S.lastFix = { x: S.pos.x, y: S.pos.y, est: [0, 0], path: 0, n: 0 };
     updateUI(); renderSetup(); renderStrip(); persist();
-    toast('Tracking. Tap Fix whenever you stand on a spot you can find on the plan.');
+    toast(HF.want ? 'Tracking and listening. Talk any time; tap Fix when you stand at a column.' : 'Tracking. Tap Fix whenever you stand on a spot you can find on the plan.', { ms: 5500 });
   });
 }
 
@@ -1293,6 +1459,15 @@ async function moveNoteTo(n, p) {
   await saveNote(n); showCard(n.id);
   toast(`Note ${n.n} moved${n.ref ? ' to ' + n.ref : ''}.`);
 }
+/* captures made at the same spot within 45 s of each other form one note: talk, then shoot, or the reverse */
+const Recent = { id: null, at: 0 }, GROUP_MS = 45000, GROUP_M = 1.83;
+function touchRecent(n) { Recent.id = n.id; Recent.at = Date.now(); }
+function groupNote(sn) {
+  if (!Recent.id || Date.now() - Recent.at > GROUP_MS) return null;
+  const n = noteById(Recent.id); if (!n || n.demo || n.lvl !== sn.lvl) return null;
+  if (n.x == null || sn.x == null) return n.x == null && sn.x == null ? n : null;
+  return hyp(sn.x - n.x, sn.y - n.y) <= (S.pxPerM ? GROUP_M * S.pxPerM : 40) ? n : null;
+}
 function showCard(id) {
   activeId = id; cardT = Date.now() + 15000;
   clearTimeout(showCard.t); showCard.t = setTimeout(() => { renderStrip(); dirty(); }, 15100);
@@ -1393,27 +1568,41 @@ async function recFinish() {
     const k = nextK(n.audio);
     await IDB.put(`a:${n.id}:${k}`, { buf, type: mime });
     n.audio.push({ k, type: mime, ms: Math.round(ms), bytes: buf.byteLength });
-    await saveNote(n);
+    await saveNote(n); touchRecent(n);
     showCard(n.id);
   } catch (e) { toast('The recording could not be saved: ' + ((e && e.message) || e), { ms: 9000 }); }
   finally { recUI(); }
 }
+/* the microphone button, the recording strip and the editor's voice button, for tap recording and hands-free alike */
 function recUI(tick) {
-  const live = Rec.on || Rec.starting, ms = Rec.on ? performance.now() - Rec.t0 : 0;
+  const hc = HF.cap, live = Rec.on || Rec.starting || hc, auto = S.voiceMode === 'auto' && hfOK();
+  const ms = Rec.on ? performance.now() - Rec.t0 : hc ? HF.n * 20 : 0, lv = Rec.on ? Rec.lvl : HF.lvl;
+  const mb = $('#micBtn');
   if (!tick) {
-    const mb = $('#micBtn');
-    mb.classList.toggle('rec', Rec.on); mb.classList.toggle('wait', Rec.starting);
-    mb.setAttribute('aria-label', live ? 'Stop recording' : 'Record a voice note');
+    mb.classList.toggle('rec', Rec.on || hc); mb.classList.toggle('wait', Rec.starting || HF.starting);
+    mb.classList.toggle('live', HF.on && !hc);
+    mb.setAttribute('aria-label', hc ? 'Finish this voice note' : Rec.on || Rec.starting ? 'Stop recording' : HF.on ? 'Stop listening' : auto ? 'Listen hands-free' : 'Record a voice note');
     $('#eRec').classList.toggle('recording', live);
     renderStrip();
   }
   const t = $('#recT'); if (t) t.textContent = fmtDur(ms, true);
-  const m = $('#recM'); if (m) m.style.width = Math.round(clamp(Rec.lvl * 1.6, 0.02, 1) * 100) + '%';
-  $('#eRec').textContent = Rec.on ? `Stop · ${fmtDur(ms, true)}` : Rec.starting ? 'Starting…' : 'Record voice';
+  const m = $('#recM'); if (m) m.style.width = Math.round(clamp(lv * 1.6, 0.02, 1) * 100) + '%';
+  mb.style.setProperty('--lv', HF.on && !hc ? clamp(lv * 2.5, 0, 1).toFixed(2) : '0');
+  $('#eRec').textContent = live && !Rec.starting ? `Stop · ${fmtDur(ms, true)}` : Rec.starting || HF.starting ? 'Starting…' : HF.on ? 'Listening: talk to add a clip' : auto ? 'Listen for voice' : 'Record voice';
 }
 
 /* ---------- photos ---------- */
-function pickPhoto(attachId, fromLib) { photoCtx = { attach: attachId || null, snap: posSnap() }; $(fromLib ? '#lib' : '#cam').click(); }
+function pickPhoto(attachId, fromLib) { photoCtx = { attach: attachId || null, snap: posSnap(), lib: !!fromLib }; $(fromLib ? '#lib' : '#cam').click(); }
+/* the Photo button: the camera inside this page keeps tracking running; the iPhone camera app pauses it */
+function photoTap(attachId) { if (S.camMode === 'app' && camOK()) camOpen(attachId); else pickPhoto(attachId); }
+async function storePhoto(n, c, name) {
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+  if (!blob) throw new Error('the picture could not be encoded');
+  const buf = await blob.arrayBuffer(), k = nextK(n.photos), th = thumbOf(c);
+  await IDB.put(`p:${n.id}:${k}`, { buf, type: 'image/jpeg' });
+  const p = { k, w: c.width, h: c.height, bytes: buf.byteLength, t: Date.now(), name: String(name || '').slice(0, 60), th };
+  n.photos.push(p); return p;
+}
 function thumbOf(c) {
   const k = 168 / Math.max(c.width, c.height), t = document.createElement('canvas');
   t.width = Math.max(1, Math.round(c.width * k)); t.height = Math.max(1, Math.round(c.height * k));
@@ -1424,21 +1613,17 @@ async function onPhotos(files) {
   const pc = photoCtx || { attach: null, snap: posSnap() }; photoCtx = null;
   if (!files.length) return;
   toast(files.length > 1 ? `Saving ${files.length} photos…` : 'Saving the photo…', { ms: 20000 });
-  let n = pc.attach ? noteById(pc.attach) : null, added = 0;
+  let n = pc.attach ? noteById(pc.attach) : pc.lib ? null : groupNote(pc.snap), added = 0;
   const fresh = !n;
   if (!n) n = newNote(pc.snap);
   for (const f of files) {
     try {
       const c = await fileImage(f, S.photoMax, 16e6);
-      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
-      const buf = await blob.arrayBuffer(), k = nextK(n.photos);
-      await IDB.put(`p:${n.id}:${k}`, { buf, type: 'image/jpeg' });
-      n.photos.push({ k, w: c.width, h: c.height, bytes: buf.byteLength, t: Date.now(), name: String(f.name || '').slice(0, 60), th: thumbOf(c) });
-      c.width = c.height = 0; added++;
+      await storePhoto(n, c, f.name); c.width = c.height = 0; added++;
     } catch (e) { toast('A photo could not be saved: ' + ((e && e.message) || e), { ms: 7000 }); }
   }
   if (!added) { if (fresh) { S.notes = S.notes.filter(q => q !== n); S.seq = Math.max(0, S.seq - 1); notesChanged(); } return; }
-  await saveNote(n); $('#toast').hidden = true; showCard(n.id);
+  await saveNote(n); touchRecent(n); $('#toast').hidden = true; showCard(n.id);
 }
 for (const id of ['#cam', '#lib']) $(id).addEventListener('change', e => { const fs = [...(e.target.files || [])]; e.target.value = ''; onPhotos(fs); });
 
@@ -1560,6 +1745,280 @@ async function gotoNote(id) {
   openEditor(id);
 }
 
+/* ---------- hands-free voice notes ----------
+   The microphone stays open while this page is in front. A clip starts when speech starts (with 0.6 s kept from
+   before, so the first word is not cut) and ends after about 1.5 s of quiet. Each clip is pinned where the speech
+   began, and joins the note just made at the same spot (a photo or an earlier clip) if it follows within 45 s.
+   Clips are 16 kHz mono WAV: plays everywhere, about 2 MB a minute of speech. */
+const HF_SR = 16000, HF_FR = 320, HF_PRE = 30, HF_HANG = 75, HF_TAIL = 25, HF_MAX = 120 * 50;   // in 20 ms frames
+const HF = {
+  want: false, on: false, starting: false, lost: false, stream: null, ac: null, src: null, proc: null, sink: null, sr: 48000,
+  acc: 0, accN: 0, ph: 0, x1: 0, y1: 0, x2: 0, y2: 0, fr: new Float32Array(HF_FR), fe: new Float32Array(HF_FR), fi: 0,
+  pre: [], pred: [], wn: [], cap: false, buf: [], dbs: [], n: 0, voiced: 0, quiet: 0, snap: null, t0: 0,
+  target: null, targetT: 0, capTarget: null, nf: -55, db: -100, lvl: 0, last: 0, kick: 0, timer: 0,
+  s5: [], hist: new Float32Array(150), hi: 0, hn: 0, tok: 0
+};
+const A80 = 1 / (1 + 2 * Math.PI * 80 / HF_SR), A200 = 1 / (1 + 2 * Math.PI * 200 / HF_SR);
+const hfOK = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext)) && window.isSecureContext;
+
+async function hfStart(quiet) {
+  if (HF.on || HF.starting) return;
+  if (!hfOK()) {
+    if (!quiet) toast(window.isSecureContext ? 'This browser cannot listen hands-free. Use Safari, or switch to tap to record in Setup.' : 'Listening needs an https address.', { ms: 7000 });
+    return;
+  }
+  if (Rec.on || Rec.starting) recStop();
+  const tok = ++HF.tok;                   // a stop, or a newer start, cancels this one
+  HF.want = true; HF.starting = true; HF.lost = false; recUI();
+  try {                                   // made and resumed inside the tap, which iOS requires for sound
+    if (!HF.ac || HF.ac.state === 'closed') HF.ac = new (window.AudioContext || window.webkitAudioContext)();
+    if (HF.ac.state !== 'running') HF.ac.resume().catch(() => {});
+  } catch (e) { HF.ac = null; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); }
+  catch (e1) {
+    try {
+      if (e1 && /NotAllowed|Security|NotFound/.test(e1.name || '')) throw e1;
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e) { if (tok === HF.tok) { HF.starting = false; HF.want = false; recUI(); toast(micError(e), { ms: 9000 }); } return; }
+  }
+  if (tok !== HF.tok || !HF.want || document.hidden) {   // stopped, restarted or hidden meanwhile
+    stream.getTracks().forEach(t => t.stop()); if (tok === HF.tok) { HF.starting = false; if (HF.want) HF.lost = true; recUI(); } return;
+  }
+  try {
+    const ac = HF.ac || (HF.ac = new (window.AudioContext || window.webkitAudioContext)());
+    const src = ac.createMediaStreamSource(stream), proc = ac.createScriptProcessor(4096, 1, 1), sink = ac.createGain();
+    sink.gain.value = 0; src.connect(proc); proc.connect(sink); sink.connect(ac.destination);
+    proc.onaudioprocess = hfAudio;
+    Object.assign(HF, { stream, src, proc, sink, sr: ac.sampleRate, on: true, starting: false, lost: false, cap: false, buf: [], dbs: [], pre: [], pred: [], wn: [], acc: 0, accN: 0, ph: 0, fi: 0, x1: 0, y1: 0, x2: 0, y2: 0, nf: -55, s5: [], hi: 0, hn: 0, last: performance.now(), kick: 0 });
+    const tr = stream.getAudioTracks()[0];
+    if (tr) tr.addEventListener('ended', () => { if (HF.on && HF.stream === stream) { hfStop(true); HF.lost = true; recUI(); } });
+    if (ac.state !== 'running') ac.resume().catch(() => {});
+  } catch (e) {
+    stream.getTracks().forEach(t => t.stop()); HF.starting = false; HF.want = false; recUI();
+    toast('Hands-free listening could not start: ' + ((e && e.message) || e), { ms: 8000 }); return;
+  }
+  keepAwake(true);
+  clearInterval(HF.timer); HF.timer = setInterval(hfTick, 100);
+  recUI();
+  if (!quiet) toast('Listening. Talk any time: a pause ends the note and pins it where you started talking. Tap the microphone to stop listening.', { ms: 7000 });
+}
+/* keepWant: the user still wants it on (the page went to the background); it comes back by itself or with a tap */
+function hfStop(keepWant) {
+  if (HF.cap) hfEnd();
+  HF.tok++; HF.want = !!keepWant; HF.on = false; HF.starting = false;
+  try { if (HF.proc) HF.proc.onaudioprocess = null; for (const k of ['src', 'proc', 'sink']) if (HF[k]) HF[k].disconnect(); } catch (e) { /* already gone */ }
+  if (HF.stream) HF.stream.getTracks().forEach(t => t.stop());
+  Object.assign(HF, { stream: null, src: null, proc: null, sink: null, lvl: 0 });
+  try { if (HF.ac && HF.ac.state === 'running') HF.ac.suspend().catch(() => {}); } catch (e) { /* ignore */ }
+  clearInterval(HF.timer);
+  if (!tracking && !Rec.on && !Cam.on) keepAwake(false);
+  recUI();
+}
+function hfTick() {
+  if (!HF.on) return;
+  const idle = performance.now() - HF.last;
+  if (idle > 1500 && !HF.kick && HF.ac) { HF.kick = 1; HF.ac.resume().catch(() => {}); }
+  if (idle > 6000) { hfStop(true); HF.lost = true; recUI(); return; }      // no sound reaches the page: a tap brings it back
+  if (HF.target && Date.now() - HF.targetT > 60000) HF.target = null;
+  recUI(true);
+}
+/* native rate to 16 kHz: average each group of input samples, then two first-order high-pass filters */
+function hfAudio(e) {
+  const x = e.inputBuffer.getChannelData(0), r = HF.sr / HF_SR;
+  for (let i = 0; i < x.length; i++) {
+    HF.acc += x[i]; HF.accN++;
+    if (++HF.ph >= r) {
+      HF.ph -= r; const v = HF.acc / HF.accN; HF.acc = 0; HF.accN = 0;
+      const y1 = A80 * (HF.y1 + v - HF.x1); HF.x1 = v; HF.y1 = y1;       // the clip: rumble below 80 Hz removed
+      const y2 = A200 * (HF.y2 + v - HF.x2); HF.x2 = v; HF.y2 = y2;      // detection: traffic and fans sit below 200 Hz
+      HF.fr[HF.fi] = y1; HF.fe[HF.fi] = y2;
+      if (++HF.fi === HF_FR) { HF.fi = 0; hfFrame(); }
+    }
+  }
+}
+function hfFrame() {
+  let e = 0, pk = 0;
+  for (let i = 0; i < HF_FR; i++) { e += HF.fe[i] * HF.fe[i]; const a = Math.abs(HF.fr[i]); if (a > pk) pk = a; }
+  const db = 10 * Math.log10(e / HF_FR + 1e-12), f = HF.fr.slice(0);
+  HF.db = db; HF.lvl = Math.max(pk, HF.lvl * 0.8); HF.last = performance.now(); HF.kick = 0;
+  const muted = !AU.paused;                            // a clip playing in the note editor must not record itself
+  // background level: the 10th percentile of the last 3 s, in 100 ms steps. Speech dips back to it between
+  // phrases; a steady noise (a fan, an idling engine) does not, so it raises the bar instead of starting notes
+  const sig = db > -95;                                // exact silence from the audio system says nothing about the room
+  if (sig && !muted) {
+    HF.s5.push(db); if (HF.s5.length > 5) HF.s5.shift();
+    HF.hist[HF.hi] = HF.s5.reduce((a, b) => a + b, 0) / HF.s5.length; HF.hi = (HF.hi + 1) % HF.hist.length; if (HF.hn < HF.hist.length) HF.hn++;
+    const h = Array.from(HF.hist.subarray(0, HF.hn)).sort((a, b) => a - b);
+    HF.nf = clamp(h[Math.floor(h.length / 10)], -90, -20);
+  }
+  const T = S.vadDb, on = sig && !muted && db > HF.nf + T && db > -62, still = sig && !muted && db > HF.nf + T - 4 && db > -65;
+  if (!HF.cap) {
+    HF.pre.push(f); HF.pred.push(db); if (HF.pre.length > HF_PRE) { HF.pre.shift(); HF.pred.shift(); }
+    HF.wn.push(on ? 1 : 0); if (HF.wn.length > 10) HF.wn.shift();
+    if (HF.wn.reduce((a, b) => a + b, 0) >= 6) hfBegin();
+    return;
+  }
+  HF.buf.push(f); HF.dbs.push(db); HF.n++;
+  if (still) { HF.quiet = 0; HF.voiced++; } else HF.quiet++;
+  if (HF.quiet >= HF_HANG || HF.n >= HF_MAX) hfEnd();
+}
+function hfBegin() {
+  const v = HF.wn.reduce((a, b) => a + b, 0);
+  Object.assign(HF, { cap: true, buf: HF.pre.splice(0), dbs: HF.pred.splice(0), wn: [], quiet: 0, snap: posSnap(), capTarget: HF.target, target: null });
+  HF.n = HF.buf.length; HF.voiced = v; HF.t0 = Date.now() - HF.n * 20;
+  recUI();
+}
+/* how much the level jumps from one 20 ms frame to the next: about 2 to 5 dB for speech (syllables),
+   under 1 dB for engines, fans and tyre noise. Measured on the garage clips from 14 Dec 2026 and on synthetic noise. */
+function hfJitter(dbs) {
+  let s = 0, n = 0, prev = null;
+  for (const d of dbs) { if (d <= -95) continue; if (prev != null) { s += Math.abs(d - prev); n++; } prev = d; }
+  return n ? s / n : 0;
+}
+/* ends the clip now; discard drops it */
+function hfEnd(discard) {
+  if (!HF.cap) return;
+  const frames = HF.buf, dbs = HF.dbs, quiet = HF.quiet, voiced = HF.voiced, sn = HF.snap, t0 = HF.t0, target = HF.capTarget;
+  Object.assign(HF, { cap: false, buf: [], dbs: [], n: 0, voiced: 0, quiet: 0, snap: null, capTarget: null, pre: [], pred: [], wn: [] });
+  recUI();
+  if (discard) { toast('Clip discarded.'); return; }
+  const keep = frames.length - Math.max(0, quiet - HF_TAIL);         // half a second after the last word
+  if (voiced < 20 || keep < 40 || hfJitter(dbs.slice(0, keep)) < 1.2) { diag().dropped++; return; }   // a bang, a passing car, a fan: not a note
+  hfSave(frames.slice(0, keep), sn, t0, target).catch(e => toast('The clip could not be saved: ' + ((e && e.message) || e), { ms: 9000 }));
+}
+async function hfSave(frames, sn, t0, target) {
+  let pk = 0; for (const f of frames) for (let i = 0; i < f.length; i++) { const a = Math.abs(f[i]); if (a > pk) pk = a; }
+  const g = pk > 0 ? clamp(0.7 / pk, 1, 4) : 1, pcm = new Int16Array(frames.length * HF_FR);   // mild levelling of quiet clips
+  let o = 0; for (const f of frames) for (let i = 0; i < f.length; i++) pcm[o++] = clamp(Math.round(f[i] * g * 32767), -32768, 32767);
+  const buf = wavOf(pcm, HF_SR), ms = Math.round(pcm.length / HF_SR * 1000);
+  let n = target ? noteById(target) : null;
+  if (!n && sheetId === 'esheet' && editId) n = noteById(editId);
+  if (!n) n = groupNote(sn);
+  if (!n) { n = newNote(sn); n.t = t0; }
+  const k = nextK(n.audio);
+  await IDB.put(`a:${n.id}:${k}`, { buf, type: 'audio/wav' });
+  n.audio.push({ k, type: 'audio/wav', ms, bytes: buf.byteLength, auto: 1 });
+  diag().clips++;
+  await saveNote(n); touchRecent(n);
+  if (editId === n.id && sheetId === 'esheet') renderEditor(); else showCard(n.id);
+}
+function wavOf(pcm, sr) {
+  const b = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true);
+  v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+  new Int16Array(b, 44).set(pcm); return b;
+}
+/* the big microphone button */
+function micTap() {
+  if (S.voiceMode !== 'auto' || !hfOK()) return recStart();
+  if (HF.starting) return;
+  if (HF.cap) return hfEnd();                                          // finish this note now, keep listening
+  if (HF.on) { hfStop(false); toast('Stopped listening. Tap the microphone to listen again.'); return; }
+  hfStart();
+}
+/* the next clip goes to this note */
+function hfFor(id) {
+  const n = noteById(id); if (!n) return;
+  if (S.voiceMode !== 'auto' || !hfOK()) return recStart(id);
+  if (HF.cap) return hfEnd();
+  HF.target = id; HF.targetT = Date.now();
+  if (!HF.on && !HF.starting) hfStart(true);
+  toast(`Talk now: the clip goes to note ${n.n}.`); recUI();
+}
+function hfHidden() { if (HF.on || HF.starting) { hfStop(true); HF.lost = true; } }
+function hfShown() { if (HF.want && S.voiceMode === 'auto' && !HF.on && !HF.starting) hfStart(true); }
+/* iOS can stop the microphone (a call, another app); any tap on the page brings it back */
+for (const ev of ['click', 'touchend']) document.addEventListener(ev, e => {
+  if (HF.want && HF.lost && !HF.on && !HF.starting && S.voiceMode === 'auto' && !document.hidden && !(e.target.closest && e.target.closest('#micBtn'))) hfStart(true);
+}, true);
+
+/* ---------- camera inside the page ----------
+   The iPhone camera app sends Safari to the background, which stops step counting and can reset the gyroscope's
+   zero. This camera runs inside the page instead, so tracking carries on while you shoot. Shots at the same spot
+   join one note; walk more than 6 ft and the next shot starts a new note. */
+const Cam = { on: false, starting: false, stream: null, track: null, attach: null, shots: 0, last: null, torch: false, busy: false, timer: 0 };
+const camOK = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && window.isSecureContext;
+function camError(e) {
+  const n = e && e.name;
+  if (n === 'NotAllowedError' || n === 'SecurityError') return 'Camera access is blocked for this page. Use the iPhone camera button, or allow it: in Safari tap the page-menu button in the address bar, then Website Settings → Camera → Allow.';
+  if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'No camera was found.';
+  if (n === 'NotReadableError') return 'Another app is using the camera.';
+  return 'The camera could not start: ' + ((e && e.message) || n || 'unknown error');
+}
+async function camOpen(attachId) {
+  if (Cam.on || Cam.starting) return;
+  Object.assign(Cam, { starting: true, attach: attachId || null, shots: 0, last: null, torch: false });
+  const v = $('#camVid');
+  $('#camv').hidden = false; $('#camMsg').hidden = true; $('#camThumb').hidden = true; $('#camTorch').hidden = true; camLoc();
+  let stream;
+  try {
+    // one call made straight from the tap; the camera picks its nearest size to this
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 4032 }, height: { ideal: 3024 } } });
+  } catch (e1) {
+    try {
+      if (e1 && /NotAllowed|Security/.test(e1.name || '')) throw e1;
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment' } });
+    } catch (e) { Cam.starting = false; camMsg(camError(e)); return; }
+  }
+  if ($('#camv').hidden) { stream.getTracks().forEach(t => t.stop()); Cam.starting = false; return; }   // closed meanwhile
+  Cam.stream = stream; Cam.track = stream.getVideoTracks()[0] || null;
+  v.srcObject = stream; v.muted = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
+  try { await v.play(); } catch (e) { /* plays once it has a frame */ }
+  Cam.on = true; Cam.starting = false;
+  let caps = {}; try { caps = Cam.track && Cam.track.getCapabilities ? Cam.track.getCapabilities() : {}; } catch (e) { caps = {}; }
+  $('#camTorch').hidden = !caps.torch;
+  if (Cam.track) Cam.track.addEventListener('ended', () => { if (Cam.on) camClose(); });
+  Gate.dirty = true;                       // photo stops are not a clean walk for tuning stride
+  keepAwake(true);
+  clearInterval(Cam.timer); Cam.timer = setInterval(camLoc, 500);
+}
+function camMsg(t) { const m = $('#camMsg'); m.textContent = t; m.hidden = !t; }
+function camLoc() {
+  const p = S.pos && !S.demo ? S.pos : null, l = curLevel(), r = p ? gridRef(p) : null, dm = driftM();
+  $('#camLoc').textContent = p ? (r && r.short ? r.short : 'On the plan') : 'Not placed on the plan';
+  $('#camSub').textContent = [l ? l.name : '', p ? (tracking ? `tracking${dm != null ? ' ±' + fmtLen(dm, 0) : ''}` : 'tracking paused') : ''].filter(Boolean).join(' · ');
+}
+async function camShot() {
+  const v = $('#camVid');
+  if (!Cam.on || Cam.busy || !v.videoWidth) return;
+  Cam.busy = true;
+  const sn = posSnap(), w = v.videoWidth, h = v.videoHeight, k = Math.min(1, S.photoMax / Math.max(w, h));
+  const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  const fl = $('#camFlash'); fl.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => fl.classList.remove('on')));
+  try {
+    let n = Cam.attach ? noteById(Cam.attach) : groupNote(sn);
+    if (!n) n = newNote(sn);
+    const p = await storePhoto(n, c, `camera ${new Date().toLocaleTimeString()}`);
+    await saveNote(n); touchRecent(n);
+    Cam.shots++; Cam.last = n.id;
+    const th = $('#camThumb'); th.hidden = false; th.querySelector('img').src = p.th; th.querySelector('em').textContent = `Note ${n.n} · ${plural(n.photos.length, 'photo')}`;
+  } catch (e) { camMsg('The photo could not be saved: ' + ((e && e.message) || e)); }
+  finally { c.width = c.height = 0; Cam.busy = false; }
+}
+function camClose() {
+  clearInterval(Cam.timer);
+  if (Cam.stream) Cam.stream.getTracks().forEach(t => t.stop());
+  const v = $('#camVid'); try { v.pause(); } catch (e) { /* ignore */ } v.srcObject = null;
+  const had = Cam.shots ? Cam.last : null;
+  Object.assign(Cam, { on: false, starting: false, stream: null, track: null, busy: false });
+  $('#camv').hidden = true;
+  if (!tracking && !Rec.on && !HF.on) keepAwake(false);
+  if (had) { if (sheetId === 'esheet' && editId === had) renderEditor(); else showCard(had); }
+}
+async function camTorch() {
+  if (!Cam.track) return;
+  try { await Cam.track.applyConstraints({ advanced: [{ torch: !Cam.torch }] }); Cam.torch = !Cam.torch; $('#camTorch').classList.toggle('on', Cam.torch); }
+  catch (e) { toast('The light could not be switched on here.'); }
+}
+$('#camShot').onclick = () => camShot();
+$('#camDone').onclick = () => camClose();
+$('#camTorch').onclick = () => camTorch();
+$('#camThumb').onclick = () => { const id = Cam.last; camClose(); if (id) openEditor(id); };
+$('#camNative').onclick = () => { const a = Cam.attach || Cam.last; camClose(); pickPhoto(a); };   // still inside the tap, so the picker may open
+
 /* ---------- parts ---------- */
 const CAP = 48 * MB, WARN = 36 * MB, HOUR = 3600000;
 function curPart() { return S.parts.find(p => p.id === S.part) || null; }
@@ -1582,7 +2041,7 @@ async function newPart() {
   const p = ensurePart(), ns = partNotes(p.id), un = unsaved(p.id);
   if (!ns.length) { toast(`Part ${p.n} is still empty. A new part can start once this one has notes.`, { ms: 5000 }); return; }
   if (un && !(await ask({ title: `Start part ${p.n + 1}?`, text: `${plural(un, 'note')} in part ${p.n} ${un === 1 ? 'is' : 'are'} not in a saved copy yet. They stay on this phone, and part ${p.n} can still be saved later.`, ok: `Start part ${p.n + 1}`, noInput: true }))) return;
-  p.t1 = Date.now(); S.part = null; S.snooze = 0;
+  p.t1 = Date.now(); S.part = null; S.snooze = 0; S.diag = {};
   const q = ensurePart(); persistNow();
   if (sheetId === 'ssheet') { SV.pid = q.id; SV.files = null; SV.done = false; SV.err = ''; renderSave(); }
   if (sheetId === 'nsheet') renderNotes();
@@ -1687,13 +2146,23 @@ function reportOf(m) {
   h.push('</body></html>');
   return h.join('\n');
 }
+/* how tracking behaved during this part: lets a bad trail be told apart from a bad stride or heading */
+function trackMeta(sm) {
+  const D = diag();
+  return {
+    strideFt: +(sm / FT).toFixed(2), calibratedStrideFt: S.strideCalM ? +(S.strideCalM / FT).toFixed(2) : null, headingSource: S.src, calibrated: S.calAt ? isoLocal(S.calAt) : null,
+    voice: S.voiceMode === 'auto' ? 'hands-free' : 'tap to record', camera: S.camMode === 'app' ? 'in this page' : 'iPhone camera app',
+    stepsCounted: D.counted, stepCandidates: D.raw, ignoredHandling: D.handling, ignoredLoneBumps: D.lone, ignoredAfterReturning: D.held,
+    edgeStops: D.edge, headingCorrectedOnReturn: D.bridged, headingNotConfirmedOnReturn: D.unchecked, handsFreeClips: D.clips, shortSoundsIgnored: D.dropped
+  };
+}
 async function buildZip(p, notes, i, k, prog) {
   const z = new Zip(), now = Date.now(), metas = [], missing = [];
   for (const n of notes) {
     const f = { audio: [], photos: [] };
     for (const a of n.audio) {
       const name = `audio/N${pad(n.n, 3)}-${a.k}.${EXT[a.type] || 'm4a'}`, rec = await IDB.get(`a:${n.id}:${a.k}`).catch(() => null);
-      if (rec && rec.buf) { z.add(name, rec.buf); f.audio.push({ file: name, seconds: +(a.ms / 1000).toFixed(1), type: a.type }); } else missing.push(name);
+      if (rec && rec.buf) { z.add(name, rec.buf); f.audio.push({ file: name, seconds: +(a.ms / 1000).toFixed(1), type: a.type, handsFree: !!a.auto }); } else missing.push(name);
       prog(a.bytes);
     }
     for (const ph of n.photos) {
@@ -1713,7 +2182,7 @@ async function buildZip(p, notes, i, k, prog) {
     format: 'plantracker-copy', version: 2, app: `Plan tracker ${VERSION}`, saved: isoLocal(now), planSet: S.setName, planSetId: S.setId,
     part: p.n, file: `${i} of ${k}`, partStarted: isoLocal(p.t0),
     coordinates: 'x and y are pixels on the level plan image: origin at the top-left corner, x to the right, y down. widthPx and heightPx give the size of that image, pxPerFt its scale, and source the drawing file, page and pixels per PDF point it was made from. facingDeg is clockwise from the top of the sheet. placed is tracked (step tracking), last (last known position while paused), tap (placed by hand) or none.',
-    tracking: { strideFt: +(sm / FT).toFixed(2), headingSource: S.src, calibrated: S.calAt ? isoLocal(S.calAt) : null },
+    tracking: trackMeta(sm),
     levels: S.levels.map(levelMeta), maps, missing, notes: metas
   };
   z.add('notes.json', utf8(JSON.stringify(meta, null, 1)));
@@ -1879,7 +2348,18 @@ function renderSetup() {
   $('#sens').value = S.sens; $('#sensV').textContent = S.sens.toFixed(2) + ' m/s²';
   if (document.activeElement !== $('#stride')) { const m = strideM(); $('#stride').value = m == null ? '' : (S.unit === 'm' ? m : m / FT).toFixed(2); $('#stride').placeholder = m == null ? 'calibrated' : ''; }
   $('#strideU').textContent = S.unit;
-  $('#tAdapt').checked = S.adaptive; $('#tLearn').checked = S.learn;
+  $('#tAdapt').checked = S.adaptive; $('#tLearn').checked = S.learn; $('#tSnap').checked = S.snapCol;
+  const D = diag();
+  $('#gateInfo').textContent = D.raw ? `In this part: ${D.counted} steps counted; ${D.handling + D.lone + D.held} jolts ignored (phone handling, lone bumps, coming back to the page).` : 'Phone handling and lone bumps are not counted as steps.';
+  segSet('#segVoice', S.voiceMode); segSet('#segCam', S.camMode);
+  $('#fVad').hidden = S.voiceMode !== 'auto';
+  $('#vad').value = S.vadDb; $('#vadV').textContent = `${S.vadDb} dB over background`;
+  $('#voiceHint').textContent = S.voiceMode === 'auto'
+    ? 'The microphone listens while tracking. Talk and a note saves itself when you pause, pinned where you started. Raise “Starts at” if traffic or fans start notes; lower it if quiet speech is missed.'
+    : 'Tap the microphone to start a note and tap again to stop.';
+  $('#camHint').textContent = S.camMode === 'app'
+    ? 'Tracking keeps running while you shoot. Photos taken at the same spot join one note.'
+    : 'The iPhone camera app pauses this page: steps are not counted until you come back.';
   $('#scaleInfo').textContent = S.pxPerM && plan ? `1 ft on site is ${(S.pxPerM * FT).toFixed(2)} px on this plan, which covers about ${fmtLen(plan.w / S.pxPerM, 0)} × ${fmtLen(plan.h / py, 0)}.` : 'Not set. Tap two points a known distance apart, or let Claude read the grid dimensions.';
   $('#key').placeholder = key ? `Saved, ends …${key.slice(-4)}` : 'sk-ant-…';
   $('#model').value = S.model;
@@ -1920,21 +2400,32 @@ function iconBtn(icon, label, fn) {
 function renderStrip() {
   const st = $('#strip'); st.textContent = ''; let cls = '';
   const card = activeId && Date.now() < cardT ? noteById(activeId) : null;
-  if (Rec.on || Rec.starting) {
+  const twoLine = (b, s) => { const t = el('div', 't'); t.append(el('b', '', b), el('span', '', s)); return t; };
+  if (Rec.on || Rec.starting || HF.cap) {
     cls = 'rec';
-    const sn = Rec.snap || {}, tgt = Rec.attach ? noteById(Rec.attach) : null;
+    const hc = HF.cap, sn = (hc ? HF.snap : Rec.snap) || {};
+    const tid = hc ? HF.capTarget || (sheetId === 'esheet' ? editId : null) : Rec.attach, tgt = tid ? noteById(tid) : null;
     const where = tgt ? `Adding to note ${tgt.n}` : sn.x == null ? 'Not placed on the plan' : sn.ref || 'On the plan';
     const t = el('div', 't'), m = el('div', 'meter'), bar = el('i'); bar.id = 'recM'; m.append(bar);
-    t.append(el('span', '', Rec.starting ? 'Starting the microphone…' : `Recording · ${where}`), m);
+    t.append(el('span', '', Rec.starting ? 'Starting the microphone…' : `${hc ? 'Hearing you' : 'Recording'} · ${where}`), m);
     const tm = el('b', '', '0:00'); tm.id = 'recT';
-    st.append(el('i', 'dot'), tm, t, btn('', 'Discard', () => recStop(true)));
+    st.append(el('i', 'dot'), tm, t, btn('', 'Discard', () => hc ? hfEnd(true) : recStop(true)));
+    if (hc) st.append(btn('', 'Done', () => hfEnd()));
   } else if (card) {
     cls = 'card';
-    const t = el('div', 't');
-    t.append(el('b', '', `Note ${card.n} saved`), el('span', '', [card.x == null ? 'not on the plan: Edit to place it' : card.ref || 'on the plan', noteBits(card)].filter(Boolean).join(' · ')));
-    st.append(el('i', 'nnum', card.n), t);
-    if (!card.audio.length) st.append(iconBtn('mic', 'Add voice to this note', () => recStart(card.id)));
-    st.append(iconBtn('cam', 'Add a photo to this note', () => pickPhoto(card.id)), btn('', 'Edit', () => openEditor(card.id)));
+    st.append(el('i', 'nnum', card.n), twoLine(`Note ${card.n} saved`, [card.x == null ? 'not on the plan: Edit to place it' : card.ref || 'on the plan', noteBits(card)].filter(Boolean).join(' · ')));
+    if (!card.audio.length) st.append(iconBtn('mic', 'Add voice to this note', () => hfFor(card.id)));
+    st.append(iconBtn('cam', 'Add a photo to this note', () => photoTap(card.id)), btn('', 'Edit', () => openEditor(card.id)));
+  } else if (Bridge.on) {
+    cls = 'info';
+    st.append(twoLine('Checking direction', `Hold the phone the way you walk${Bridge.q.length ? ` · ${plural(Bridge.q.length, 'step')} waiting` : ''}.`));
+  } else if (S.headChk && tracking) {
+    cls = 'remind';
+    st.append(twoLine('Direction not confirmed', 'The page was in the background. Tap Fix at the next column.'));
+    const b = btn('', 'Fix'); b.dataset.act = 'fix'; st.append(b, btn('', 'OK', () => { S.headChk = 0; persist(); renderStrip(); dirty(); }));
+  } else if (HF.want && HF.lost && !HF.on && !HF.starting && S.voiceMode === 'auto') {
+    cls = 'remind';
+    st.append(twoLine('Microphone paused', 'iPhone stopped it while this page was in the background.'), btn('', 'Resume', () => hfStart(true)));
   } else {
     const rm = !mode ? remind() : null, g = guide();
     if (rm) {
@@ -1994,8 +2485,8 @@ document.addEventListener('click', e => {
   const a = b.dataset.act;
   if (a === 'levels') return toggleLvMenu();
   if (a === 'pill' || a === 'start') return toggleTracking();
-  if (a === 'mic') return recStart();
-  if (a === 'photo') return pickPhoto(null);
+  if (a === 'mic') return micTap();
+  if (a === 'photo') return photoTap(null);
   if (a === 'fix') { if (mode === 'fix') return endMode(); closeSheet(); if (!plan) return; return setMode('fix'); }
   if (a === 'notes') return sheetId === 'nsheet' ? closeSheet() : openSheet('nsheet');
   if (a === 'save') return openSave();
@@ -2003,8 +2494,8 @@ document.addEventListener('click', e => {
   if (a === 'svshare') return shareCopies();
   if (a === 'setup') return sheetId === 'setup' ? closeSheet() : openSheet('setup');
   if (a === 'close' || a === 'edone') return closeSheet();
-  if (a === 'erec') return recStart(editId);
-  if (a === 'ecam') return pickPhoto(editId);
+  if (a === 'erec') return Rec.on || Rec.starting ? recStop() : hfFor(editId);
+  if (a === 'ecam') return photoTap(editId);
   if (a === 'elib') return pickPhoto(editId, true);
   if (a === 'emove') { const n = noteById(editId); if (!n) return; closeSheet(); mvNote = n; activeId = n.id; return setMode('moveNote'); }
   if (a === 'edel') {
@@ -2037,7 +2528,7 @@ document.addEventListener('click', e => {
     const n = realNotes().length;
     return ask({ title: 'Erase everything on this phone?', text: `Removes the plans, calibration, trail and ${n ? 'all ' + plural(n, 'note') + ' with their recordings and photos' : 'notes'} from this phone. Copies saved to Files are not touched. Your API key stays.`, ok: 'Erase', noInput: true }).then(async ok => {
       if (!ok) return;
-      clearTimeout(persist.t);
+      clearTimeout(persist.t); hfStop(false);
       try { localStorage.removeItem(LS); await IDB.clear(); } catch (err) { /* ignore */ }
       resetting = true; location.reload();
     });
@@ -2062,6 +2553,14 @@ $('#stride').onchange = e => {
   S.strideM = m; S.strideP = S.pxPerM > 0 ? m * S.pxPerM : 0; renderSetup(); renderStrip(); persist();
   if (!S.pxPerM) toast('Set the scale too, so the plan knows how long that is.');
 };
+for (const b of document.querySelectorAll('#segVoice button')) b.onclick = () => {
+  S.voiceMode = b.dataset.v;
+  if (S.voiceMode === 'tap' && (HF.on || HF.starting || HF.want)) hfStop(false);
+  renderSetup(); recUI(); persist();
+};
+for (const b of document.querySelectorAll('#segCam button')) b.onclick = () => { S.camMode = b.dataset.v; renderSetup(); persist(); };
+$('#vad').oninput = e => { S.vadDb = +e.target.value; $('#vadV').textContent = `${S.vadDb} dB over background`; persist(); };
+$('#tSnap').onchange = e => { S.snapCol = e.target.checked; persist(); };
 $('#tAdapt').onchange = e => { S.adaptive = e.target.checked; persist(); };
 $('#tLearn').onchange = e => { S.learn = e.target.checked; renderSetup(); persist(); };
 $('#model').onchange = e => { S.model = e.target.value; persist(); };
@@ -2104,13 +2603,18 @@ function frame() {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    Sens.diffBefore = (Sens.gyroH != null && Sens.compH != null) ? adiff(Sens.gyroH, Sens.compH) : null;
+    sensHidden();
     if (Rec.on) recStop(); // the microphone is cut in the background; keep what was captured
+    hfHidden(); if (Cam.on || Cam.starting) camClose();
     if (!resetting) { flushEdit(); persistNow(); }
   } else {
-    Sens.lastT = 0; if (Sens.diffBefore != null) Sens.rebase = 1;
+    sensShown();
     if (!resetting) persistNow();   // this tab is in front again: its state is the one to keep (or it finds it has been superseded)
-    if (tracking) { keepAwake(true); toast('Welcome back. Steps taken with the screen off were not counted; tap Fix if the dot is off.', { ms: 6500 }); }
+    if (staleTab) return;
+    hfShown();
+    if (photoCtx) { const pc = photoCtx; setTimeout(() => { if (photoCtx === pc) photoCtx = null; }, 15000); }   // the picker was cancelled
+    else if (tracking) { keepAwake(true); toast('Welcome back. Steps taken while this page was in the background were not counted; tap Fix if the dot is off.', { ms: 6500 }); }
+    if (tracking) keepAwake(true);
   }
 });
 addEventListener('pagehide', () => { if (!resetting) { flushEdit(); persistNow(); } });
@@ -2119,6 +2623,7 @@ function goStale() {
   if (staleTab) return;
   staleTab = true;
   if (Rec.on) recStop();
+  hfStop(false); if (Cam.on || Cam.starting) camClose();
   tracking = false; keepAwake(false); updateUI(); renderStrip();
   ask({ title: 'Plan tracker is open in another tab', text: 'Only one tab can track and save at a time. Close this tab, or carry on in this one.', ok: 'Use this tab', noInput: true, noCancel: true }).then(() => { resetting = true; location.reload(); });
 }
@@ -2573,7 +3078,7 @@ async function boot() {
   S.seen = true; persist();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-    navigator.serviceWorker.register('sw.js').then(() => caches.open('plantracker-v1')).then(c => c.add(new Request(location.href.split('#')[0], { cache: 'reload' }))).catch(() => {});
+    navigator.serviceWorker.register('sw.js').then(() => caches.open('plantracker-v2')).then(c => c.add(new Request(location.href.split('#')[0], { cache: 'reload' }))).catch(() => {});
     if (!emb && !/[#&]p=/.test(location.hash || '')) siblingPack();
   }
   linkPack();
@@ -2631,6 +3136,8 @@ window.__pt = {
   S, Sens, Cal, Rec, SV, V, IDB, tool, onMotion, onOrient, onStep, fwdHeading, parseLen, resizedSize, gridRef, gridDetail, placeTap, applyClaude,
   setFix, alignSet, stepPx, bearing, setMode, readiness, openSheet, closeSheet, useSample, toggleTracking, switchLevel, installPack, mapByGrid,
   linkPack, recStart, recStop, onPhotos, openEditor, openSave, buildCopies, newPart, partNotes, partBytes, unsaved, noteById, renderStrip, persistNow, crc32,
+  Gate, Bridge, holdSteps, sensHidden, sensShown, snapCol, clampToPlan, diag, HF, hfStart, hfStop, hfEnd, hfFor, micTap, wavOf,
+  Cam, camOpen, camClose, camShot, photoTap, Recent, groupNote, AU,
   get mode() { return mode; }, get tracking() { return tracking; }, set tracking(v) { tracking = v; updateUI(); renderStrip(); },
   get plan() { return plan; }, get sheet() { return sheetId; }, set follow(v) { follow = v; }, redraw() { dirty(); scheduleUI(); }
 };
